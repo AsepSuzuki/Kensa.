@@ -1,3 +1,4 @@
+import { unknownText } from '../fixtures/identification';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	LocalAnalysisService,
@@ -99,14 +100,23 @@ describe('LocalAnalysisService', () => {
 		worker.emit({ type: 'progress', jobId, bytesProcessed: 2, totalBytes: 10 });
 		worker.emit({ type: 'progress', jobId, bytesProcessed: 10, totalBytes: 10 });
 		advance(12);
-		worker.emit({ type: 'complete', jobId, sha256: HASH, bytesProcessed: 10, totalBytes: 10 });
+		worker.emit({
+			...unknownText,
+			type: 'complete',
+			jobId,
+			sha256: HASH,
+			bytesProcessed: 10,
+			totalBytes: 10
+		});
 
 		expect(progress.map((item) => [item.bytesProcessed, item.percent])).toEqual([
 			[5, 50],
 			[5, 50],
 			[10, 100]
 		]);
-		expect(results).toEqual([{ sha256: HASH, bytesProcessed: 10, totalBytes: 10, durationMs: 12 }]);
+		expect(results).toEqual([
+			{ ...unknownText, sha256: HASH, bytesProcessed: 10, totalBytes: 10, durationMs: 12 }
+		]);
 		expect(errors).toEqual([]);
 		expect(service.isActive).toBe(false);
 		expect(worker.terminated).toBe(1);
@@ -138,6 +148,7 @@ describe('LocalAnalysisService', () => {
 		const jobId = worker.requests[0].jobId;
 
 		vi.advanceTimersByTime(29_999);
+		worker.emit({ type: 'stage', jobId, stage: 'hashing' });
 		expect(errors).toEqual([]);
 		vi.advanceTimersByTime(1);
 
@@ -178,6 +189,7 @@ describe('LocalAnalysisService', () => {
 		const jobId = worker.requests[0].jobId;
 
 		worker.emit({
+			...unknownText,
 			type: 'complete',
 			jobId,
 			sha256: 'bukan-hash',
@@ -192,6 +204,7 @@ describe('LocalAnalysisService', () => {
 		service.start(makeFile(4), second.callbacks);
 		const jobId2 = workers[1].requests[0].jobId;
 		workers[1].emit({
+			...unknownText,
 			type: 'complete',
 			jobId: jobId2,
 			sha256: HASH,
@@ -199,6 +212,29 @@ describe('LocalAnalysisService', () => {
 			totalBytes: 4
 		});
 		expect(second.errors[0].code).toBe('invalid_result');
+	});
+
+	it.each([
+		{ identification: null },
+		{ identification: { format: 'apk', status: 'identified', evidence: 'jpeg' } },
+		{ identification: { format: 'html', status: 'identified', evidence: 'html' } },
+		{ extensionAnalysis: { ...unknownText.extensionAnalysis, finding: 'suspicious' } },
+		{ extensionAnalysis: { ...unknownText.extensionAnalysis, originalExtension: 'apk' } }
+	])('menolak hasil identifikasi atau ekstensi yang tidak konsisten: %o', (invalid) => {
+		const { service, workers } = makeService();
+		const { callbacks, errors, results } = collect();
+		service.start(makeFile(), callbacks);
+		workers[0].emit({
+			...unknownText,
+			...invalid,
+			type: 'complete',
+			jobId: workers[0].requests[0].jobId,
+			sha256: HASH,
+			bytesProcessed: 3,
+			totalBytes: 3
+		});
+		expect(results).toEqual([]);
+		expect(errors[0].code).toBe('invalid_result');
 	});
 
 	it('mengabaikan pesan dengan jobId lama dan pesan rusak', () => {

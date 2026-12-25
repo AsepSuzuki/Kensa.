@@ -37,17 +37,17 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 
 ---
 
-## Ringkasan status saat ini (24 Des 2026)
+## Ringkasan status saat ini (25 Des 2026)
 
 | Modul | Status | Prioritas |
 |---|---|---|
 | Inisialisasi SvelteKit + TypeScript + Tailwind | ✅ DONE | P0 |
 | Design system dan CSS tokens | ✅ DONE | P0 |
 | Komponen UI reusable | ✅ DONE | P0 |
-| Scanner dan validasi file (prototipe) | 🟡 PARTIAL | P0 |
+| Scanner dan validasi file | ✅ DONE | P0 |
 | Tampilan seluruh layar P0 | ✅ DONE (prototipe UI) | P0 |
-| SHA-256 incremental nyata | ⬜ TODO | P0 |
-| Identifikasi format file nyata | ⬜ TODO | P0 |
+| SHA-256 incremental nyata | ✅ DONE | P0 |
+| Identifikasi format file nyata | ✅ DONE | P0 |
 | Analysis state machine | 🟡 PARTIAL (simulasi) | P0 |
 | Risk assessment nyata | ⬜ TODO | P0 |
 | Privacy consent | 🟡 PARTIAL (UI saja) | P0 |
@@ -56,7 +56,7 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 | Security report | 🟡 PARTIAL (fixture UI) | P0 |
 | Security testing | ⬜ TODO | P0 |
 | Unit/E2E testing | 🟡 PARTIAL | P0 |
-| Validasi performa | ⬜ TODO | P0 |
+| Validasi performa | 🟡 PARTIAL (desktop; Android belum diuji) | P0 |
 | Validasi pengguna | ⬜ TODO | P0 |
 | Riwayat sesi | ⏸️ DEFERRED | P1 |
 | Pengaturan | ⏸️ DEFERRED | P1 |
@@ -197,48 +197,53 @@ lulus; E2E: 22 lulus pada Chromium 159.
 
 ### 4.1 Identifikasi format
 
-- [ ] JPEG/JPG
-- [ ] PNG
-- [ ] GIF
-- [ ] WEBP
-- [ ] PDF
-- [ ] ZIP
-- [ ] APK
-- [ ] DOCX
-- [ ] XLSX
-- [ ] PPTX
-- [ ] JAR
-- [ ] EPUB
-- [ ] EXE (MZ)
-- [ ] ELF
-- [ ] MP4
-- [ ] MP3
+- [x] JPEG/JPG
+- [x] PNG
+- [x] GIF
+- [x] WEBP
+- [x] PDF
+- [x] ZIP
+- [x] APK
+- [x] DOCX
+- [x] XLSX
+- [x] PPTX
+- [x] JAR
+- [x] EPUB
+- [x] EXE (MZ)
+- [x] ELF
+- [x] MP4
+- [x] MP3
 
 ### 4.2 Pemeriksaan kontainer ZIP
 
-- [ ] Menggunakan parser ZIP terbatas dengan batas sumber daya
-- [ ] Membedakan ZIP biasa dan turunannya berdasarkan entri penanda
-- [ ] Mengenali APK (termasuk configuration APK tanpa `classes.dex` — tidak otomatis dianggap rusak)
-- [ ] Mengenali DOCX/XLSX/PPTX/JAR/EPUB
-- [ ] Menangani kontainer rusak/terpotong dan struktur ambigu
-- [ ] Membatasi entri ZIP maks. 10.000
-- [ ] Membatasi central directory maks. 8 MiB
-- [ ] Memastikan file tidak pernah dieksekusi
+- [x] Menggunakan parser ZIP terbatas dengan batas sumber daya
+- [x] Membedakan ZIP biasa dan turunannya berdasarkan entri penanda
+- [x] Mengenali APK (termasuk configuration APK tanpa `classes.dex` — tidak otomatis dianggap rusak)
+- [x] Mengenali DOCX/XLSX/PPTX/JAR/EPUB
+- [x] Menangani kontainer rusak/terpotong dan struktur ambigu
+- [x] Membatasi entri ZIP maks. 10.000
+- [x] Membatasi central directory maks. 8 MiB
+- [x] Memastikan file tidak pernah dieksekusi
 
 ### 4.3 Extension analysis
 
-- [ ] Normalisasi huruf besar/kecil diabaikan
-- [ ] Normalisasi ekstensi ekuivalen (`jpg` = `jpeg`)
-- [ ] File tanpa ekstensi dinilai dari isi
-- [ ] Deteksi ketidaksesuaian format vs ekstensi
-- [ ] Deteksi ekstensi ganda menyesatkan (mis. `undangan.pdf.apk`) dengan penanda khusus
-- [ ] Membedakan mismatch informasional (non-eksekutabel) vs mencurigakan (eksekutabel/APK)
-- [ ] Format tak dikenal → `Unknown`, bukan error dan bukan label malware
+- [x] Normalisasi huruf besar/kecil diabaikan
+- [x] Normalisasi ekstensi ekuivalen (`jpg` = `jpeg`)
+- [x] File tanpa ekstensi dinilai dari isi
+- [x] Deteksi ketidaksesuaian format vs ekstensi
+- [x] Deteksi ekstensi ganda menyesatkan (mis. `undangan.pdf.apk`) dengan penanda khusus
+- [x] Membedakan mismatch informasional (non-eksekutabel) vs mencurigakan (eksekutabel/APK)
+- [x] Format tak dikenal → `Unknown`, bukan error dan bukan label malware
 
 **Test case:** TC-001–003, TC-013, TC-015–017, TC-022, TC-027, TC-031, TC-038, TC-045
 
 **Kriteria selesai:** akurasi identifikasi format ≥ 95% pada corpus uji
 untuk file valid yang didukung.
+
+**Bukti:** [99/99 sampel valid dan 120/120 hash cocok](docs/phase-04-identification-results.md).
+Lihat [batas parser](docs/phase-04-parser-evaluation.md) dan
+[benchmark Chromium dan Firefox](docs/phase-04-benchmark.md).
+Performa pada ponsel Android acuan belum terverifikasi.
 
 > Pembacaan metadata APK lanjutan (izin, package, sertifikat) berada di luar
 > MVP inti sesuai DEC-08 B. Panel APK Inspector saat ini adalah fixture

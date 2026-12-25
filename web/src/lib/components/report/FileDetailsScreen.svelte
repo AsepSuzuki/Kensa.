@@ -6,6 +6,8 @@
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import type { FileSelection, PillTone, Scenario } from '$lib/types';
 	import type { LocalAnalysisResult } from '$lib/analysis/types';
+	import { formatLabels, statusLabels, evidenceLabels } from '$lib/analysis/identification/types';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import { coverageDescription, formatBytes, formatBytesExact } from '$lib/utils/format';
 
 	let {
@@ -43,17 +45,17 @@
 	);
 
 	const localMetadata = $derived(selection?.source === 'local' ? selection.metadata : null);
-	const localHash = $derived(localMetadata && localResult ? localResult.sha256 : null);
-
-	const localExtension = $derived.by(() => {
-		if (!localMetadata) return '';
-		const index = localMetadata.name.lastIndexOf('.');
-		if (index <= 0 || index === localMetadata.name.length - 1) return 'Tanpa ekstensi';
-		return localMetadata.name.slice(index);
-	});
+	const id = $derived(localResult?.identification);
+	const ext = $derived(localResult?.extensionAnalysis);
+	const comparisonLabels = {
+		match: 'Sesuai',
+		mismatch: 'Tidak sesuai',
+		no_extension: 'Tanpa ekstensi',
+		not_comparable: 'Tidak dapat dibandingkan'
+	};
 </script>
 
-{#if localMetadata && localHash}
+{#if localMetadata && localResult && id && ext}
 	<div class="details">
 		<h1 class="type-section-title">Detail file</h1>
 		<p class="type-subtitle details-sub">
@@ -62,7 +64,7 @@
 		</p>
 
 		<Card flat>
-			<h3>Metadata file aktual</h3>
+			<h2 class="card-title">Metadata file aktual</h2>
 			<dl class="kv">
 				<dt>Nama file</dt>
 				<dd class="mono">{localMetadata.name}</dd>
@@ -73,20 +75,58 @@
 				<dt>Tipe yang dideklarasikan browser</dt>
 				<dd>{localMetadata.declaredType}</dd>
 				<dt>Ekstensi</dt>
-				<dd class="mono">{localExtension}</dd>
+				<dd class="mono">
+					{ext.originalExtension ? `.${ext.originalExtension}` : 'Tanpa ekstensi'}
+				</dd>
 				<dt>Mode</dt>
 				<dd>Local (bawaan) — diproses di perangkat ini</dd>
 			</dl>
+		</Card>
 
-			<h3 class="hash-title">SHA-256 file</h3>
-			<HashField hash={localHash} label="SHA-256 file" {onCopy} />
+		<Card flat>
+			<h2 class="card-title">Identifikasi file</h2>
+			<dl class="kv">
+				<dt>Format terdeteksi</dt>
+				<dd>{formatLabels[id.format]}</dd>
+				<dt>Status identifikasi</dt>
+				<dd>{statusLabels[id.status]}</dd>
+				<dt>Dasar identifikasi</dt>
+				<dd>{evidenceLabels[id.evidence]}</dd>
+				<dt>Kesesuaian ekstensi</dt>
+				<dd>{comparisonLabels[ext.comparison]}</dd>
+			</dl>
+			{#if ext.finding}
+				<p class="finding">
+					<Icon name={ext.finding === 'suspicious' ? 'alert' : 'info'} size={18} />
+					<span>
+						<strong>
+							{ext.finding === 'suspicious'
+								? 'Ketidaksesuaian mencurigakan'
+								: 'Informasi tambahan'}:
+						</strong>
+						Ekstensi .{ext.originalExtension} tidak sesuai dengan format {formatLabels[id.format]} yang
+						ditemukan di dalam file.
+					</span>
+				</p>
+			{/if}
+			{#if ext.misleadingDoubleExtension}
+				<p class="finding">
+					<Icon name="alert" size={18} />
+					<span>
+						<strong>Ekstensi ganda menyesatkan.</strong> Ekstensi terakhir pada nama file ini adalah
+						.{ext.originalExtension}.
+					</span>
+				</p>
+			{/if}
+			<h2 class="hash-title card-title">SHA-256 file</h2>
+			<HashField hash={localResult.sha256} label="SHA-256 file" {onCopy} />
 		</Card>
 
 		<Card flat>
 			<h2 class="card-title">Batasan versi ini</h2>
 			<p class="limitation">
-				SHA-256 berhasil dihitung di perangkat ini. Identifikasi format dan penilaian risiko belum
-				tersedia pada versi ini.
+				Kensa memeriksa struktur dasar file dan menghitung SHA-256 di perangkat ini. Penilaian
+				risiko lengkap dan pemeriksaan reputasi online belum tersedia.
 			</p>
 			<p class="type-small limitation-note">
 				Hash ini hanya sidik jari isi file. Hash tidak membuktikan file aman atau berbahaya, dan
@@ -101,7 +141,7 @@
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	</div>
-{:else}
+{:else if !localMetadata}
 	<div class="details">
 		<h1 class="type-section-title">Detail file</h1>
 		<p class="type-subtitle details-sub">
@@ -158,6 +198,17 @@
 {/if}
 
 <style>
+	.finding {
+		display: flex;
+		gap: 8px;
+		margin-top: 12px;
+		overflow-wrap: anywhere;
+		line-height: 1.5;
+	}
+	.finding :global(svg) {
+		flex: none;
+		margin-top: 2px;
+	}
 	.details-sub {
 		display: flex;
 		gap: 6px 8px;

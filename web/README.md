@@ -1,14 +1,11 @@
-# Kensa Web — Front-End (Phase 03)
+# Kensa Web — Front-End (Phase 04)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
-> **Penting:** Phase 03 menambahkan perhitungan SHA-256 aktual di Web Worker
-> untuk file pengguna asli. File dibaca bertahap per chunk 2 MiB, hasil hash
-> ditampilkan dan dapat disalin pada Detail File, dan tidak ada file, metadata,
-> atau hash yang dikirim ke jaringan. Identifikasi format magic bytes, parser
-> ZIP, APK Inspector nyata, penilaian risiko, backend, dan reputasi online
-> belum tersedia; laporan risiko di `/pratinjau` tetap fixture berlabel.
+> Di `/`, Kensa mengenali format file, memeriksa ekstensi dan menghitung
+> SHA-256 di perangkat pengguna. Hasil ini tidak menentukan apakah file aman.
+> Laporan risiko di `/pratinjau` masih menggunakan data contoh.
 
 ## Menjalankan
 
@@ -41,10 +38,10 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 
 ## Rute
 
-| Rute         | Isi                                                                            |
-| ------------ | ------------------------------------------------------------------------------ |
-| `/`          | Scanner → File terpilih → progres hashing → Detail file SHA-256 aktual (Local) |
-| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)             |
+| Rute         | Isi                                                                                |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `/`          | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256) |
+| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)                 |
 
 ### Perilaku pemilihan file (Phase 02)
 
@@ -64,16 +61,33 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 - File pengguna tidak dipetakan ke skenario fixture berdasarkan nama. Fixture
   hanya tersedia di `/pratinjau` atau Simulation eksplisit dengan label
   `SIMULATION`.
-- Selama Phase 02–03 tidak ada file, metadata, atau hash yang dikirim ke
+- Kensa tidak mengirim file, metadata, atau hash ke
   jaringan maupun disimpan di URL, localStorage, sessionStorage, atau
   IndexedDB.
 
-### Analisis lokal (Phase 03)
+### Identifikasi file (Phase 04)
+
+1. Pilih file. Tipe dari browser dan ekstensi pada layar awal hanya menjelaskan metadata.
+2. Klik **Mulai analisis lokal**. Worker memeriksa pola byte dan struktur file.
+   Untuk ZIP, Worker membaca daftar entri dan memeriksa header lokal.
+   Kensa membatasi direktori hingga 8 MiB dan jumlah entri hingga 10.000.
+   Kensa tidak mengekstrak, menjalankan, atau membuka arsip bersarang.
+3. Di **Detail file**, bandingkan format dengan ekstensi. Sebagai contoh,
+   JPEG bernama `foto.png` menghasilkan informasi tambahan. APK bernama
+   `foto.jpg` memicu peringatan. Nama `undangan.pdf.apk` tetap mendapat
+   penanda ekstensi ganda meski ekstensi akhirnya cocok.
+
+Jika format belum pasti, Kensa menampilkan alasannya dan tetap menghitung
+hash selama file terbaca. Lihat [aturan lengkap](../docs/phase-04-parser-evaluation.md),
+[hasil uji dan cara mengulangnya](../docs/phase-04-identification-results.md),
+serta [benchmark](../docs/phase-04-benchmark.md).
+
+### SHA-256 dan pembatalan (Phase 03–04)
 
 - Tombol **Mulai analisis lokal** menjalankan SHA-256 aktual di Web Worker.
   Satu file dibaca dengan `file.slice()` per chunk 2 MiB dan satu instance
   hasher dipakai dari awal sampai akhir.
-- Selama berjalan, SCR-04 menampilkan progres dari jumlah byte yang benar-benar
+- SCR-04 menampilkan tahap yang sedang berjalan. Saat hashing, persentase mengikuti jumlah byte yang
   diproses (`floor(bytes / total * 100)`), nama file, ukuran, dan tombol
   **Batalkan analisis**.
 - Hanya satu pemeriksaan aktif. Klik ganda diabaikan; pembatalan memanggil
@@ -84,9 +98,8 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
   Indonesia dengan **Coba lagi** bila file masih tersedia atau pilihan file
   lain. Kegagalan lokal tidak pernah beralih ke fixture.
 - Setelah sukses, referensi objek `File` dilepaskan tetapi metadata tetap
-  tersimpan; hash 64 karakter heksadesimal huruf kecil ditampilkan di SCR-09
-  bersama batasan bahwa identifikasi format dan penilaian risiko belum
-  tersedia. Tidak ada status risiko atau format fixture yang ditampilkan.
+  tersedia di memori bersama hasil identifikasi dan hash 64 karakter heksadesimal
+  huruf kecil hingga pengguna menghapus hasil atau meninggalkan pemeriksaan.
 - Hash dapat disalin ke clipboard. Jika Clipboard API gagal atau ditolak,
   bidang teks read-only dan instruksi salin manual ditampilkan tanpa
   menghapus hasil.
@@ -149,8 +162,7 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 
 ## Batasan / langkah berikut (belum dikerjakan)
 
-- Identifikasi format magic bytes, parser ZIP, extension mismatch, APK
-  Inspector sungguhan, dan state machine penuh (Phase 04–05).
+- State machine lengkap (Phase 05) dan pemeriksaan izin atau sertifikat APK.
 - Penilaian risiko lengkap, consent online, backend + provider reputasi, dan
   riwayat sesi (FR-004, FR-008; DEC-10, DEC-11, DEC-13, DEC-16).
 - PWA/service worker, Android, dan pengujian performa perangkat mobile acuan
@@ -163,11 +175,12 @@ src/
 ├── app.css / app.html
 ├── lib/
 │   ├── analysis/    constants, types, sha256 (hash-wasm), local-analysis (Worker lifecycle)
+│   │   └── identification/  pola byte, metadata ZIP, subtipe, ekstensi
 │   ├── components/  layout, ui, scanner, report, apk, privacy, screens, preview
 │   ├── fixtures/    scenarios.ts (data uji + simulasi), preview.ts
 │   ├── state/       kensa.svelte.ts (controller alur + pratinjau QA)
 │   ├── styles/      tokens, typography, base, layout, motion, utilities
-│   ├── workers/     hash.worker.ts (hashing incremental di Worker)
+│   ├── workers/     hash.worker.ts (identifikasi, ekstensi, SHA-256)
 │   ├── types.ts
 │   └── utils/       format.ts (format byte + validasi file)
 ├── routes/

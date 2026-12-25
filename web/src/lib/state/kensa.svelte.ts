@@ -11,7 +11,11 @@ import type {
 } from '$lib/types';
 import { LocalAnalysisService, localAnalysisErrorMessage } from '$lib/analysis/local-analysis';
 import { isSha256Hex } from '$lib/analysis/sha256';
-import type { LocalAnalysisError, LocalAnalysisResult } from '$lib/analysis/types';
+import type {
+	LocalAnalysisError,
+	LocalAnalysisResult,
+	LocalAnalysisStage
+} from '$lib/analysis/types';
 import { validateFileSelection } from '$lib/utils/format';
 
 const DEFAULT_SCENARIO: ScenarioId = 'suspicious';
@@ -31,6 +35,8 @@ export class KensaController {
 	progress = $state(0);
 	progressPhase = $state<'idle' | 'running' | 'paused' | 'done' | 'error'>('idle');
 	progressBytes = $state(0);
+	localStage = $state<LocalAnalysisStage>('preparing');
+	inspectedContainer = $state(false);
 	progressTotalBytes = $state(0);
 	localHash = $state<LocalAnalysisResult | null>(null);
 	localError = $state<LocalAnalysisError | null>(null);
@@ -116,6 +122,8 @@ export class KensaController {
 	// ---------- Lifecycle engine lokal ----------
 	private resetLocalAnalysisState() {
 		this.analysisService.cancel();
+		this.localStage = 'preparing';
+		this.inspectedContainer = false;
 		this.progressBytes = 0;
 		this.progressTotalBytes = 0;
 		this.progress = 0;
@@ -155,14 +163,19 @@ export class KensaController {
 
 	goPrivacy() {
 		this.resetLocalAnalysisState();
+		this.selection = null;
 		this.stopProgressTimer();
 		this.screen = 'privacy';
 	}
 
 	acceptFiles(files: File[]) {
+		clearTimer(this.toastTimer);
+		this.toastTimer = null;
+		this.toast = null;
 		const result = validateFileSelection(files);
 		if (!result.ok) {
 			this.resetLocalAnalysisState();
+			this.selection = null;
 			this.stopProgressTimer();
 			this.progress = 0;
 			this.progressPhase = 'idle';
@@ -257,17 +270,17 @@ export class KensaController {
 		}
 
 		this.stopProgressTimer();
-		this.analysisService.cancel();
+		this.resetLocalAnalysisState();
 		this.errorMessage = '';
-		this.localHash = null;
-		this.localError = null;
-		this.progress = 0;
-		this.progressBytes = 0;
 		this.progressTotalBytes = file.size;
 		this.progressPhase = 'running';
 		this.screen = 'progress';
 
 		const started = this.analysisService.start(file, {
+			onStage: (stage) => {
+				this.localStage = stage;
+				if (stage === 'inspecting_container') this.inspectedContainer = true;
+			},
 			onProgress: (progress) => {
 				if (this.screen !== 'progress' || this.progressPhase !== 'running') return;
 				this.progressBytes = progress.bytesProcessed;

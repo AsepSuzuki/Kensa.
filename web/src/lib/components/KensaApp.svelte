@@ -73,6 +73,8 @@
 			scenario={app.scenario}
 			progress={app.progress}
 			phase={app.progressPhase}
+			stage={app.localStage}
+			inspectedContainer={app.inspectedContainer}
 			isLocal={app.selection?.source === 'local'}
 			processedBytes={app.progressBytes}
 			totalBytes={app.progressTotalBytes}

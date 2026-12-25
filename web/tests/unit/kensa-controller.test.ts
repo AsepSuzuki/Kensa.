@@ -1,3 +1,4 @@
+import { unknownText } from '../fixtures/identification';
 import { describe, expect, it, vi } from 'vitest';
 import { KensaController } from '$lib/state/kensa.svelte';
 import { LocalAnalysisService, type AnalysisWorker } from '$lib/analysis/local-analysis';
@@ -117,6 +118,7 @@ describe('KensaController pemilihan file', () => {
 		expect(controller.progressTotalBytes).toBe(3);
 
 		workers[0].emit({
+			...unknownText,
 			type: 'complete',
 			jobId,
 			sha256: HASH_A,
@@ -210,6 +212,7 @@ describe('KensaController pemilihan file', () => {
 		expect(controller.localError).toBeNull();
 
 		workers[1].emit({
+			...unknownText,
 			type: 'complete',
 			jobId: secondJobId,
 			sha256: HASH_B,
@@ -226,7 +229,14 @@ describe('KensaController pemilihan file', () => {
 		controller.acceptFiles([new File(['abc'], 'satu.txt')]);
 		controller.startAnalysis();
 		const jobId = workers[0].requests[0].jobId;
-		workers[0].emit({ type: 'complete', jobId, sha256: HASH_A, bytesProcessed: 3, totalBytes: 3 });
+		workers[0].emit({
+			...unknownText,
+			type: 'complete',
+			jobId,
+			sha256: HASH_A,
+			bytesProcessed: 3,
+			totalBytes: 3
+		});
 		expect(controller.localHash?.sha256).toBe(HASH_A);
 
 		controller.clearResults();
@@ -235,8 +245,40 @@ describe('KensaController pemilihan file', () => {
 		expect(controller.localHash).toBeNull();
 
 		controller.acceptFiles([new File(['isi baru'], 'dua.txt')]);
+		expect(controller.toast).toBeNull();
 		expect(controller.localHash).toBeNull();
 		expect(controller.screen).toBe('selected');
+		controller.destroy();
+	});
+
+	it('TC-044: hapus saat memeriksa ZIP menghentikan Worker dan membersihkan tahap', () => {
+		const { controller, workers } = createControllerWithWorker();
+		controller.acceptFiles([new File(['abc'], 'satu.txt')]);
+		controller.startAnalysis();
+		const jobId = workers[0].requests[0].jobId;
+		const late = workers[0].onmessage;
+		workers[0].emit({ type: 'stage', stage: 'inspecting_container', jobId });
+		expect(controller.inspectedContainer).toBe(true);
+		controller.clearResults();
+		expect(workers[0].terminated).toBe(1);
+		expect(controller.selection).toBeNull();
+		controller.acceptFiles([new File(['abc'], 'dua.txt')]);
+		controller.startAnalysis();
+		late?.(
+			new MessageEvent('message', {
+				data: {
+					...unknownText,
+					type: 'complete',
+					jobId,
+					sha256: HASH_A,
+					bytesProcessed: 3,
+					totalBytes: 3
+				}
+			})
+		);
+		expect(controller.localStage).toBe('preparing');
+		expect(controller.inspectedContainer).toBe(false);
+		expect(controller.localHash).toBeNull();
 		controller.destroy();
 	});
 

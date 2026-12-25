@@ -54,6 +54,8 @@ describe('hashBlobIncremental', () => {
 
 	it.each([1, 2_097_151, 2_097_152, 2_097_153, 4_194_304, 4_194_305, 10_000_000, 100_000_000])(
 		'cocok dengan referensi independen pada ukuran %i byte',
+		// Termasuk pembuatan sampel 100 MB dan perhitungan kedua dengan node:crypto.
+		{ timeout: 30_000 },
 		async (size) => {
 			const { bytes, result } = await digestOf(size);
 			expect(result.sha256).toBe(referenceSha256(bytes));

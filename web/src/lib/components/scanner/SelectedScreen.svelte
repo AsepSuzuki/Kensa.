@@ -5,6 +5,7 @@
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import { formatBytes, formatBytesExact } from '$lib/utils/format';
 	import type { FileSelection, Scenario } from '$lib/types';
+	import { getFileExtension } from '$lib/analysis/identification/extensions';
 
 	let {
 		selection,
@@ -33,9 +34,8 @@
 	const declaredType = $derived(metadata.declaredType.trim() || 'Tidak dideklarasikan browser');
 
 	const extension = $derived.by(() => {
-		const index = metadata.name.lastIndexOf('.');
-		if (index <= 0 || index === metadata.name.length - 1) return 'Tanpa ekstensi';
-		return metadata.name.slice(index);
+		const suffix = getFileExtension(metadata.name);
+		return suffix ? `.${suffix}` : 'Tanpa ekstensi';
 	});
 
 	const code = $derived.by(() => {
@@ -95,14 +95,12 @@
 	</div>
 	{#if isLocal}
 		<p class="type-small selected-note">
-			SHA-256 akan dihitung secara bertahap di perangkat ini. Progres mengikuti byte yang
-			benar-benar terproses, dan proses dapat dibatalkan kapan saja.
+			Kensa akan memeriksa format dan kesesuaian ekstensi. SHA-256 akan dihitung secara bertahap di
+			perangkat ini. Kamu bisa membatalkan pemeriksaan kapan saja.
 		</p>
 	{:else}
 		<p class="type-small selected-note">
-			Pada prototipe ini langkah berikutnya masih berupa simulasi progres. Penghitungan SHA-256
-			nyata dan pembacaan metadata APK sedang dikembangkan; keduanya nanti berjalan di perangkat ini
-			dan bisa dibatalkan kapan saja.
+			Pratinjau ini menggunakan data contoh dan simulasi progres.
 		</p>
 	{/if}
 </div>

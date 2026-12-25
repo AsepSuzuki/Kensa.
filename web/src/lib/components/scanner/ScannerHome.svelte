@@ -75,9 +75,8 @@
 <div class="scanner">
 	<h1 class="type-page-title">Periksa file sebelum dibuka</h1>
 	<p class="type-subtitle scanner-sub">
-		Kensa dirancang mengenali format asli file dan menghitung SHA-256 sepenuhnya lokal di browser
-		ini — file tidak pernah diunggah. Tahap ini baru memilih dan memvalidasi file; analisis isi file
-		belum tersedia.
+		Kensa mengenali format dari isi file, memeriksa ekstensi, dan menghitung SHA-256 di browser ini.
+		File tidak pernah diunggah.
 	</p>
 
 	{#if errorMessage}
@@ -129,8 +128,7 @@
 		<Icon name="lock" size={20} class="note-icon" />
 		<p>
 			<strong>Mode Local adalah bawaan.</strong>
-			Pemeriksaan reputasi online bersifat opsional: hanya SHA-256 (64 karakter heksadesimal) yang dikirim,
-			dan hanya setelah kamu menyetujuinya.
+			Nama file, isi, dan hash tetap di perangkat ini. Pemeriksaan reputasi online belum tersedia.
 		</p>
 	</Card>
 

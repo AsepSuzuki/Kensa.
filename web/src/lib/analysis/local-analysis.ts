@@ -1,4 +1,7 @@
 import HashWorker from '../workers/hash.worker.ts?worker&inline';
+import { isFileIdentification } from './identification/types';
+import { analyzeExtension } from './identification/extensions';
+import { stageLabels, type LocalAnalysisStage } from './types';
 import { LOCAL_ANALYSIS_TIMEOUT_MS } from './constants';
 import { isSha256Hex, LocalAnalysisFailure, normalizeSha256 } from './sha256';
 import type {
@@ -32,12 +35,13 @@ const ERROR_MESSAGES: Record<LocalAnalysisErrorCode, string> = {
 		'Proses analisis latar gagal dijalankan. Coba lagi, atau pilih ulang file bila tetap gagal.',
 	worker_runtime:
 		'Proses analisis latar berhenti karena kesalahan. Coba lagi untuk mengulang pemeriksaan.',
-	file_read: 'Sebagian isi file tidak dapat dibaca. Pastikan file masih tersedia, lalu coba lagi.',
+	file_read:
+		'Sebagian isi file tidak dapat dibaca. Pastikan file masih tersedia, lalu pilih ulang file.',
 	library:
 		'Komponen SHA-256 gagal dimuat. Periksa koneksi untuk memuat aset situs, lalu coba lagi.',
 	hash: 'Penghitungan SHA-256 gagal di tengah proses. Coba lagi atau pilih file lain.',
 	invalid_result:
-		'Hasil SHA-256 tidak valid sehingga tidak ditampilkan. Coba lagi untuk menghitung ulang.',
+		'Hasil analisis tidak valid sehingga tidak ditampilkan. Coba lagi untuk mengulang pemeriksaan.',
 	timeout:
 		'Analisis melebihi batas waktu 30 detik dan telah dihentikan. Coba lagi atau pilih file lain.'
 };
@@ -60,6 +64,7 @@ function createBrowserWorker(): AnalysisWorker {
 
 interface ActiveJob {
 	jobId: string;
+	fileName: string;
 	startedAt: number;
 	totalBytes: number;
 	lastBytes: number;
@@ -72,7 +77,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isErrorCode(value: unknown): value is LocalAnalysisErrorCode {
-	return typeof value === 'string' && value in ERROR_MESSAGES;
+	return typeof value === 'string' && Object.hasOwn(ERROR_MESSAGES, value);
 }
 
 export class LocalAnalysisService {
@@ -116,6 +121,7 @@ export class LocalAnalysisService {
 
 		this.active = {
 			jobId,
+			fileName: file.name,
 			startedAt,
 			totalBytes: file.size,
 			lastBytes: 0,
@@ -156,6 +162,11 @@ export class LocalAnalysisService {
 		if (raw.jobId !== expectedJobId) return;
 
 		const type = raw.type;
+		if (type === 'stage') {
+			if (typeof raw.stage === 'string' && Object.hasOwn(stageLabels, raw.stage))
+				active.callbacks.onStage?.(raw.stage as LocalAnalysisStage);
+			return;
+		}
 
 		if (type === 'progress') {
 			if (
@@ -189,12 +200,22 @@ export class LocalAnalysisService {
 				raw.bytesProcessed === active.totalBytes &&
 				raw.totalBytes === active.totalBytes;
 
-			if (!valid) {
+			const { identification, extensionAnalysis } = raw;
+			if (!valid || !isFileIdentification(identification) || !isRecord(extensionAnalysis)) {
 				this.fail(expectedJobId, 'invalid_result');
 				return;
 			}
 
+			// Verifikasi juga bahwa temuan Worker sesuai nama file milik job ini.
+			const expected = analyzeExtension(active.fileName, identification);
+			if (Object.entries(expected).some(([key, value]) => extensionAnalysis[key] !== value)) {
+				this.fail(expectedJobId, 'invalid_result');
+				return;
+			}
+			const { format, status, evidence } = identification;
 			const result: LocalAnalysisResult = {
+				identification: { format, status, evidence },
+				extensionAnalysis: expected,
 				sha256,
 				bytesProcessed: active.totalBytes,
 				totalBytes: active.totalBytes,
