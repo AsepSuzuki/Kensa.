@@ -91,18 +91,12 @@
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onBack}>Ganti file</Button>
-		<Button
-			variant="primary"
-			onclick={onAnalyze}
-			disabled={isLocal}
-			aria-describedby={isLocal ? 'selected-local-note' : undefined}
-		>
-			Mulai analisis lokal
-		</Button>
+		<Button variant="primary" onclick={onAnalyze}>Mulai analisis lokal</Button>
 	</div>
 	{#if isLocal}
-		<p id="selected-local-note" class="type-small selected-note" role="status">
-			File berhasil dipilih. Fitur analisis lokal belum tersedia pada versi ini.
+		<p class="type-small selected-note">
+			SHA-256 akan dihitung secara bertahap di perangkat ini. Progres mengikuti byte yang
+			benar-benar terproses, dan proses dapat dibatalkan kapan saja.
 		</p>
 	{:else}
 		<p class="type-small selected-note">

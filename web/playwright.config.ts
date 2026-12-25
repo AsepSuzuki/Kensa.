@@ -10,7 +10,7 @@ export default defineConfig({
 	retries: 0,
 	reporter: [['list']],
 	use: {
-		baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:5173',
+		baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173',
 		trace: 'retain-on-failure',
 		launchOptions: useSystemChromium
 			? { executablePath: useSystemChromium, args: ['--no-sandbox'] }
@@ -25,9 +25,9 @@ export default defineConfig({
 	webServer: process.env.PLAYWRIGHT_BASE_URL
 		? undefined
 		: {
-				command: 'npm run dev -- --port 5173 --host 127.0.0.1',
-				url: 'http://127.0.0.1:5173',
-				reuseExistingServer: true,
-				timeout: 120_000
+				command: 'npm run build >/dev/null 2>&1 && PORT=4173 HOST=127.0.0.1 node build',
+				url: 'http://127.0.0.1:4173',
+				reuseExistingServer: false,
+				timeout: 180_000
 			}
 });

@@ -12,17 +12,31 @@
 		scenario,
 		progress,
 		phase,
-		onCancel
+		onCancel,
+		isLocal = false,
+		processedBytes = 0,
+		totalBytes = fileSize,
+		errorMessage = '',
+		canRetry = false,
+		onRetry,
+		onPickAnother
 	}: {
 		fileName: string;
 		fileSize: number;
 		scenario: Scenario;
 		progress: number;
-		phase: 'idle' | 'running' | 'paused' | 'done';
+		phase: 'idle' | 'running' | 'paused' | 'done' | 'error';
 		onCancel: () => void;
+		isLocal?: boolean;
+		processedBytes?: number;
+		totalBytes?: number;
+		errorMessage?: string;
+		canRetry?: boolean;
+		onRetry?: () => void;
+		onPickAnother?: () => void;
 	} = $props();
 
-	const steps = [
+	const fixtureSteps = [
 		'Mengenali format file (magic bytes & kontainer)',
 		'Memeriksa kesesuaian ekstensi',
 		'Menghitung SHA-256 secara bertahap',
@@ -30,17 +44,37 @@
 		'Menyusun laporan keamanan'
 	];
 
+	const localSteps = ['Mempersiapkan pemeriksaan', 'Menghitung SHA-256 secara bertahap'];
+
+	const steps = $derived(isLocal ? localSteps : fixtureSteps);
+
 	const clamped = $derived(Math.max(0, Math.min(100, Math.round(progress))));
-	const stepsDone = $derived([20, 36, 90, 96, 100].map((threshold) => clamped >= threshold));
-	const processedBytes = $derived(Math.round((fileSize * clamped) / 100));
+
+	const stepsDone = $derived.by(() => {
+		if (!isLocal) return [20, 36, 90, 96, 100].map((threshold) => clamped >= threshold);
+		return [0, 100].map((threshold) => (threshold === 0 ? true : clamped >= threshold));
+	});
+
+	const displayBytes = $derived(
+		isLocal
+			? Math.max(0, Math.min(totalBytes, Math.floor(processedBytes)))
+			: Math.round((fileSize * clamped) / 100)
+	);
+	const displayTotal = $derived(isLocal ? totalBytes : fileSize);
 
 	const activeIndex = $derived.by(() => {
+		if (isLocal && phase === 'running' && clamped < 100) return 1;
 		const index = stepsDone.findIndex((done) => !done);
 		return index === -1 ? steps.length - 1 : index;
 	});
 
 	const currentLabel = $derived.by(() => {
+		if (phase === 'error') return 'Analisis lokal gagal';
 		if (phase === 'paused') return 'Dijeda sementara';
+		if (isLocal) {
+			if (clamped >= 100 || phase === 'done') return 'SHA-256 selesai dihitung';
+			return clamped === 0 ? localSteps[0] : localSteps[1];
+		}
 		if (clamped >= 100) return 'Menyusun laporan selesai';
 		return steps[activeIndex];
 	});
@@ -57,72 +91,105 @@
 		Menganalisis <span class="file-name">{fileName}</span>
 	</h1>
 	<p class="type-subtitle progress-sub">
-		Pratinjau progres prototipe — belum ada file yang benar-benar diproses pada tahap ini.
+		{#if isLocal}
+			File diproses di perangkat ini. Tidak ada isi file, nama, metadata, atau hash yang dikirim ke
+			jaringan.
+		{:else}
+			Pratinjau progres prototipe — belum ada file yang benar-benar diproses pada tahap ini.
+		{/if}
 	</p>
 
-	{#if scenario.simulation}
+	{#if !isLocal && scenario.simulation}
 		<div class="sim-banner">
 			<Pill tone="sim">SIMULATION</Pill>
 			<span class="type-small">Progres tiruan untuk pratinjau; bukan proses analisis nyata.</span>
 		</div>
 	{/if}
 
-	<Card>
-		<div class="progress-head">
-			<span class="progress-label">
-				{phase === 'paused' ? 'Dijeda untuk pratinjau' : currentLabel}
-			</span>
-			<span class="progress-meta mono">
-				{clamped}% · {formatBytes(processedBytes)} / {formatBytes(fileSize)}
-			</span>
-		</div>
-		<div
-			class="progress"
-			role="progressbar"
-			aria-label="Kemajuan analisis"
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-valuenow={clamped}
-			aria-valuetext={`${clamped} persen — ${currentLabel}`}
-		>
-			<i style={`width: ${clamped}%`}></i>
-		</div>
+	{#if phase === 'error'}
+		<Card>
+			<div class="local-error" role="alert">
+				<h2 class="card-title">Analisis lokal tidak selesai</h2>
+				<p class="error-message">{errorMessage || 'Terjadi kesalahan saat memproses file.'}</p>
+				<p class="type-small">
+					{#if canRetry}
+						File masih tersedia di perangkat ini. Coba lagi untuk memulai proses baru, atau pilih
+						file lain.
+					{:else}
+						Referensi file sudah dilepaskan. Pilih file lagi untuk memulai pemeriksaan baru.
+					{/if}
+				</p>
+			</div>
+			<div class="btnrow">
+				<Button variant="ghost" onclick={() => onPickAnother?.()}>Pilih file lain</Button>
+				{#if canRetry && onRetry}
+					<Button variant="primary" onclick={onRetry}>Coba lagi</Button>
+				{/if}
+			</div>
+		</Card>
+	{:else}
+		<Card>
+			<div class="progress-head">
+				<span class="progress-label">
+					{phase === 'paused' ? 'Dijeda untuk pratinjau' : currentLabel}
+				</span>
+				<span class="progress-meta mono">
+					{clamped}% · {formatBytes(displayBytes)} / {formatBytes(displayTotal)}
+				</span>
+			</div>
+			<div
+				class="progress"
+				role="progressbar"
+				aria-label="Kemajuan analisis"
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-valuenow={clamped}
+				aria-valuetext={`${clamped} persen — ${currentLabel}`}
+			>
+				<i style={`width: ${clamped}%`}></i>
+			</div>
 
-		<ol class="steps">
-			{#each steps as step, index (step)}
-				<li
-					class={[{ done: stepStates[index] === 'done', now: stepStates[index] === 'now' }]}
-					aria-current={stepStates[index] === 'now' ? 'step' : undefined}
-				>
-					<span class="st" aria-hidden="true">
-						{#if stepStates[index] === 'done'}
-							<Icon name="check" size={12} />
-						{:else if stepStates[index] === 'now'}
-							<span class="spinner"></span>
-						{:else}
-							{index + 1}
-						{/if}
-					</span>
-					<span>{step}</span>
-					<span class="sr-only">
-						{stepStates[index] === 'done'
-							? '— selesai'
-							: stepStates[index] === 'now'
-								? '— sedang berjalan'
-								: '— menunggu'}
-					</span>
-				</li>
-			{/each}
-		</ol>
-	</Card>
+			<ol class="steps">
+				{#each steps as step, index (step)}
+					<li
+						class={[{ done: stepStates[index] === 'done', now: stepStates[index] === 'now' }]}
+						aria-current={stepStates[index] === 'now' ? 'step' : undefined}
+					>
+						<span class="st" aria-hidden="true">
+							{#if stepStates[index] === 'done'}
+								<Icon name="check" size={12} />
+							{:else if stepStates[index] === 'now'}
+								<span class="spinner"></span>
+							{:else}
+								{index + 1}
+							{/if}
+						</span>
+						<span>{step}</span>
+						<span class="sr-only">
+							{stepStates[index] === 'done'
+								? '— selesai'
+								: stepStates[index] === 'now'
+									? '— sedang berjalan'
+									: '— menunggu'}
+						</span>
+					</li>
+				{/each}
+			</ol>
+		</Card>
 
-	<div class="btnrow">
-		<Button variant="danger-ghost" onclick={onCancel}>Batalkan analisis</Button>
-	</div>
-	<p class="type-small cancel-note">
-		Pembatalan menghentikan proses seketika. Hasil sebagian tidak dicampur dengan pemeriksaan
-		berikutnya.
-	</p>
+		<div class="btnrow">
+			<Button variant="danger-ghost" onclick={onCancel}>Batalkan analisis</Button>
+		</div>
+		<p class="type-small cancel-note">
+			{#if isLocal}
+				Pembatalan menghentikan Worker seketika, melepaskan referensi file, dan tidak menyimpan
+				hasil sebagian.
+			{:else}
+				Pembatalan menghentikan proses seketika. Hasil sebagian tidak dicampur dengan pemeriksaan
+				berikutnya.
+			{/if}
+		</p>
+	{/if}
 </div>
 
 <style>
@@ -242,5 +309,22 @@
 
 	.cancel-note {
 		margin-top: 12px;
+	}
+
+	.local-error {
+		margin-bottom: 4px;
+	}
+
+	.card-title {
+		margin: 0 0 8px;
+		font-size: 1rem;
+		font-weight: 600;
+		color: var(--color-strong);
+	}
+
+	.error-message {
+		margin: 0 0 8px;
+		color: var(--color-strong);
+		line-height: 1.5;
 	}
 </style>

@@ -73,6 +73,13 @@
 			scenario={app.scenario}
 			progress={app.progress}
 			phase={app.progressPhase}
+			isLocal={app.selection?.source === 'local'}
+			processedBytes={app.progressBytes}
+			totalBytes={app.progressTotalBytes}
+			errorMessage={app.localError?.message ?? ''}
+			canRetry={app.canRetryLocal}
+			onRetry={() => app.retryLocalAnalysis()}
+			onPickAnother={() => app.goScanner()}
 			onCancel={() => app.cancelAnalysis()}
 		/>
 	{:else if app.screen === 'report' || app.screen === 'consent'}
@@ -95,7 +102,10 @@
 			onCopy={copy}
 			onBack={() => app.backToReport()}
 			onNewFile={() => app.newFile()}
+			onClear={() => app.clearResults()}
 			onToggleApk={(value) => app.setApkPreview(value)}
+			selection={app.selection}
+			localResult={app.localHash}
 		/>
 	{:else if app.screen === 'detection'}
 		<DetectionDetailsScreen scenario={app.scenario} onBack={() => app.backToReport()} />

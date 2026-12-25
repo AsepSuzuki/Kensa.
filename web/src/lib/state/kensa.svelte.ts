@@ -9,6 +9,9 @@ import type {
 	StatusTone,
 	ToastState
 } from '$lib/types';
+import { LocalAnalysisService, localAnalysisErrorMessage } from '$lib/analysis/local-analysis';
+import { isSha256Hex } from '$lib/analysis/sha256';
+import type { LocalAnalysisError, LocalAnalysisResult } from '$lib/analysis/types';
 import { validateFileSelection } from '$lib/utils/format';
 
 const DEFAULT_SCENARIO: ScenarioId = 'suspicious';
@@ -26,7 +29,11 @@ export class KensaController {
 	selection = $state<FileSelection | null>(null);
 	errorMessage = $state('');
 	progress = $state(0);
-	progressPhase = $state<'idle' | 'running' | 'paused' | 'done'>('idle');
+	progressPhase = $state<'idle' | 'running' | 'paused' | 'done' | 'error'>('idle');
+	progressBytes = $state(0);
+	progressTotalBytes = $state(0);
+	localHash = $state<LocalAnalysisResult | null>(null);
+	localError = $state<LocalAnalysisError | null>(null);
 	showApkPreview = $state(false);
 	toast = $state<ToastState | null>(null);
 
@@ -35,9 +42,11 @@ export class KensaController {
 	private runToken = 0;
 	private toastCounter = 0;
 	private readyForFocus = false;
+	private readonly analysisService: LocalAnalysisService;
 
-	constructor(preview = false) {
+	constructor(preview = false, options: { analysisService?: LocalAnalysisService } = {}) {
 		this.preview = preview;
+		this.analysisService = options.analysisService ?? new LocalAnalysisService();
 	}
 
 	scenario = $derived.by(() => {
@@ -51,6 +60,12 @@ export class KensaController {
 	selectedFile = $derived<SelectedFile | null>(this.selection?.metadata ?? null);
 
 	isLocalSelection = $derived(this.selection?.source === 'local');
+
+	isAnalyzing = $derived(this.screen === 'progress' && this.progressPhase === 'running');
+
+	canRetryLocal = $derived(
+		this.selection?.source === 'local' && this.selection.file !== null && this.screen === 'progress'
+	);
 
 	wideContent = $derived(
 		['report', 'consent', 'details', 'detection', 'error', 'partial', 'simulation'].includes(
@@ -69,7 +84,18 @@ export class KensaController {
 	modeBadge = $derived.by(() => {
 		if (this.screen === 'error') return 'offline' as const;
 		if (this.screen === 'simulation' || this.scenario.simulation) return 'simulation' as const;
-		if (this.screen === 'selected' && this.selection?.source === 'local') return 'local' as const;
+		if (
+			(this.screen === 'selected' || this.screen === 'progress') &&
+			this.selection?.source === 'local'
+		) {
+			return 'local' as const;
+		}
+		if (
+			(this.screen === 'details' || this.screen === 'report') &&
+			this.selection?.source === 'local'
+		) {
+			return 'local' as const;
+		}
 		if (this.scenario.coverage === 'local_and_reputation' && this.screen !== 'partial') {
 			return 'local-reputation' as const;
 		}
@@ -87,6 +113,27 @@ export class KensaController {
 		return 'alert' as const;
 	});
 
+	// ---------- Lifecycle engine lokal ----------
+	private resetLocalAnalysisState() {
+		this.analysisService.cancel();
+		this.progressBytes = 0;
+		this.progressTotalBytes = 0;
+		this.progress = 0;
+		this.progressPhase = 'idle';
+		this.localHash = null;
+		this.localError = null;
+	}
+
+	private releaseLocalFile() {
+		if (this.selection?.source === 'local' && this.selection.file !== null) {
+			this.selection = {
+				source: 'local',
+				file: null,
+				metadata: this.selection.metadata
+			};
+		}
+	}
+
 	// ---------- Navigasi / alur ----------
 	private stopProgressTimer() {
 		if (this.progressTimer !== null) {
@@ -97,6 +144,7 @@ export class KensaController {
 	}
 
 	goScanner() {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.screen = 'scanner';
 		this.selection = null;
@@ -106,6 +154,7 @@ export class KensaController {
 	}
 
 	goPrivacy() {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.screen = 'privacy';
 	}
@@ -113,6 +162,7 @@ export class KensaController {
 	acceptFiles(files: File[]) {
 		const result = validateFileSelection(files);
 		if (!result.ok) {
+			this.resetLocalAnalysisState();
 			this.stopProgressTimer();
 			this.progress = 0;
 			this.progressPhase = 'idle';
@@ -121,6 +171,7 @@ export class KensaController {
 			return;
 		}
 
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.errorMessage = '';
 		this.progress = 0;
@@ -136,6 +187,7 @@ export class KensaController {
 	selectFixture(id: ScenarioId) {
 		const scenario = getScenario(id);
 		if (!scenario || scenario.simulation || !this.preview) return;
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.scenarioId = id;
 		this.errorMessage = '';
@@ -158,12 +210,17 @@ export class KensaController {
 	}
 
 	startAnalysis() {
-		if (this.selection?.source === 'local') return;
+		if (this.selection?.source === 'local') {
+			this.startLocalAnalysis();
+			return;
+		}
+
 		if (!this.preview && !this.selection) {
 			this.goScanner();
 			return;
 		}
 
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		const token = this.runToken;
 		this.errorMessage = '';
@@ -188,7 +245,81 @@ export class KensaController {
 		}, 50);
 	}
 
+	private startLocalAnalysis() {
+		const selection = this.selection;
+		if (!selection || selection.source !== 'local') return;
+		if (this.isAnalyzing) return;
+
+		const file = selection.file;
+		if (!file) {
+			this.goScanner();
+			return;
+		}
+
+		this.stopProgressTimer();
+		this.analysisService.cancel();
+		this.errorMessage = '';
+		this.localHash = null;
+		this.localError = null;
+		this.progress = 0;
+		this.progressBytes = 0;
+		this.progressTotalBytes = file.size;
+		this.progressPhase = 'running';
+		this.screen = 'progress';
+
+		const started = this.analysisService.start(file, {
+			onProgress: (progress) => {
+				if (this.screen !== 'progress' || this.progressPhase !== 'running') return;
+				this.progressBytes = progress.bytesProcessed;
+				this.progressTotalBytes = progress.totalBytes;
+				this.progress = progress.percent;
+			},
+			onComplete: (result) => {
+				if (this.screen !== 'progress') return;
+				if (!isSha256Hex(result.sha256)) {
+					this.localError = {
+						code: 'invalid_result',
+						message: localAnalysisErrorMessage('invalid_result')
+					};
+					this.progressPhase = 'error';
+					return;
+				}
+
+				this.localHash = result;
+				this.localError = null;
+				this.progress = 100;
+				this.progressBytes = result.bytesProcessed;
+				this.progressTotalBytes = result.totalBytes;
+				this.progressPhase = 'done';
+				this.releaseLocalFile();
+				this.screen = 'details';
+			},
+			onError: (error) => {
+				if (this.screen !== 'progress') return;
+				this.localError = error;
+				this.progressPhase = 'error';
+			}
+		});
+
+		if (!started && this.progressPhase === 'running') {
+			this.localError = {
+				code: 'worker_start',
+				message: localAnalysisErrorMessage('worker_start')
+			};
+			this.progressPhase = 'error';
+		}
+	}
+
+	retryLocalAnalysis() {
+		if (this.selection?.source === 'local' && this.selection.file) {
+			this.startLocalAnalysis();
+			return;
+		}
+		this.goScanner();
+	}
+
 	cancelAnalysis() {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.progress = 0;
 		this.progressPhase = 'idle';
@@ -265,6 +396,7 @@ export class KensaController {
 	}
 
 	openSimulation() {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.selection = null;
 		this.errorMessage = '';
@@ -276,6 +408,7 @@ export class KensaController {
 
 	// ---------- Pratinjau QA ----------
 	previewSetScreen(screen: Screen) {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
 		this.selection = null;
 
@@ -303,7 +436,10 @@ export class KensaController {
 	}
 
 	previewSetScenario(id: ScenarioId) {
-		if (this.selection?.source === 'local') this.selection = null;
+		if (this.selection?.source === 'local') {
+			this.resetLocalAnalysisState();
+			this.selection = null;
+		}
 		this.scenarioId = id;
 		if (this.screen === 'partial' || this.screen === 'simulation') {
 			this.screen = 'report';
@@ -336,6 +472,8 @@ export class KensaController {
 
 	applyPreviewQuery(search: string) {
 		const params = new SvelteURLSearchParams(search);
+		this.resetLocalAnalysisState();
+		this.stopProgressTimer();
 		this.selection = null;
 		const kasus = params.get('kasus');
 		if (kasus && DATA_UJI_IDS.includes(kasus as ScenarioId)) {
@@ -383,39 +521,23 @@ export class KensaController {
 
 	async copyToClipboard(text: string): Promise<boolean> {
 		try {
-			if (navigator.clipboard?.writeText) {
+			if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 				await navigator.clipboard.writeText(text);
 				this.showToast('Tersalin ke papan klip.', 'success');
 				return true;
 			}
 		} catch {
-			// lanjut ke fallback
+			// Clipboard API ditolak atau gagal; tampilkan fallback manual di HashField.
 		}
 
-		try {
-			const textarea = document.createElement('textarea');
-			textarea.value = text;
-			textarea.setAttribute('readonly', '');
-			textarea.style.position = 'fixed';
-			textarea.style.opacity = '0';
-			document.body.appendChild(textarea);
-			textarea.select();
-			const ok = document.execCommand('copy');
-			document.body.removeChild(textarea);
-			if (ok) {
-				this.showToast('Tersalin ke papan klip.', 'success');
-				return true;
-			}
-		} catch {
-			// jatuh ke pesan gagal
-		}
-
-		this.showToast('Gagal menyalin — salin manual dari teks di samping.', 'error');
+		this.showToast('Gagal menyalin otomatis — pilih dan salin teks hash secara manual.', 'error');
 		return false;
 	}
 
 	destroy() {
+		this.resetLocalAnalysisState();
 		this.stopProgressTimer();
+		this.analysisService.destroy();
 		this.selection = null;
 		this.progress = 0;
 		this.progressPhase = 'idle';

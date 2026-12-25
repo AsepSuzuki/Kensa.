@@ -1,14 +1,14 @@
-# Kensa Web — Front-End (Phase 02)
+# Kensa Web — Front-End (Phase 03)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
-> **Penting:** Phase 02 sudah menerima file asli untuk dipilih dan divalidasi
-> di browser. Referensi `File` disimpan sementara di memori dan metadata
-> ditampilkan; isi file belum dianalisis. Tidak ada engine analisis nyata
-> (tidak ada SHA-256 sungguhan, identifikasi format, atau pembacaan APK),
-> tidak ada backend, dan tidak ada penyedia reputasi yang dihubungi. Progres
-> dan laporan yang tampil hanya simulasi fixture di `/pratinjau`.
+> **Penting:** Phase 03 menambahkan perhitungan SHA-256 aktual di Web Worker
+> untuk file pengguna asli. File dibaca bertahap per chunk 2 MiB, hasil hash
+> ditampilkan dan dapat disalin pada Detail File, dan tidak ada file, metadata,
+> atau hash yang dikirim ke jaringan. Identifikasi format magic bytes, parser
+> ZIP, APK Inspector nyata, penilaian risiko, backend, dan reputasi online
+> belum tersedia; laporan risiko di `/pratinjau` tetap fixture berlabel.
 
 ## Menjalankan
 
@@ -25,22 +25,26 @@ npm run lint       # ESLint (flat config, Svelte + TypeScript)
 npm run format     # Prettier --write
 npm run format:check
 npm run audit:licenses  # perbarui ../docs/dependency-audit.md
-npm run test:unit  # Vitest (format/validasi, controller state, fixture)
-npm run test:e2e   # Playwright + axe-core (Chromium)
+npm run test:unit  # Vitest (format/validasi, hashing, service Worker, controller)
+npm run test:e2e   # Playwright + axe-core terhadap build produksi
 ```
 
-Untuk E2E dengan Chromium sistem (tanpa unduh browser Playwright):
+E2E menjalankan build produksi lalu server lokal di port 4173 agar perilaku
+aset dan offline sama dengan build yang dikirim. Untuk E2E dengan Chromium
+sistem (tanpa unduh browser Playwright):
 
 ```bash
 PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
 ```
 
+Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
+
 ## Rute
 
-| Rute         | Isi                                                                                          |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `/`          | Alur utama: Scanner → File terpilih untuk file asli (pilih & validasi lokal; analisis belum) |
-| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)                           |
+| Rute         | Isi                                                                            |
+| ------------ | ------------------------------------------------------------------------------ |
+| `/`          | Scanner → File terpilih → progres hashing → Detail file SHA-256 aktual (Local) |
+| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)             |
 
 ### Perilaku pemilihan file (Phase 02)
 
@@ -60,10 +64,38 @@ PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
 - File pengguna tidak dipetakan ke skenario fixture berdasarkan nama. Fixture
   hanya tersedia di `/pratinjau` atau Simulation eksplisit dengan label
   `SIMULATION`.
-- Selama Phase 02 tidak ada file, metadata, atau hash yang dikirim ke jaringan
-  maupun disimpan di URL, localStorage, sessionStorage, atau IndexedDB.
-- Tombol **Mulai analisis lokal** untuk file asli dinonaktifkan dan menampilkan
-  pesan bahwa fitur analisis lokal belum tersedia sampai Phase 03.
+- Selama Phase 02–03 tidak ada file, metadata, atau hash yang dikirim ke
+  jaringan maupun disimpan di URL, localStorage, sessionStorage, atau
+  IndexedDB.
+
+### Analisis lokal (Phase 03)
+
+- Tombol **Mulai analisis lokal** menjalankan SHA-256 aktual di Web Worker.
+  Satu file dibaca dengan `file.slice()` per chunk 2 MiB dan satu instance
+  hasher dipakai dari awal sampai akhir.
+- Selama berjalan, SCR-04 menampilkan progres dari jumlah byte yang benar-benar
+  diproses (`floor(bytes / total * 100)`), nama file, ukuran, dan tombol
+  **Batalkan analisis**.
+- Hanya satu pemeriksaan aktif. Klik ganda diabaikan; pembatalan memanggil
+  `worker.terminate()`, membersihkan referensi `File` dan hasil sebagian,
+  lalu membuka SCR-16.
+- Timeout 30 detik berjalan di main thread. Kegagalan Worker, pembacaan file,
+  library, hashing, hasil tidak valid, atau timeout menampilkan pesan Bahasa
+  Indonesia dengan **Coba lagi** bila file masih tersedia atau pilihan file
+  lain. Kegagalan lokal tidak pernah beralih ke fixture.
+- Setelah sukses, referensi objek `File` dilepaskan tetapi metadata tetap
+  tersimpan; hash 64 karakter heksadesimal huruf kecil ditampilkan di SCR-09
+  bersama batasan bahwa identifikasi format dan penilaian risiko belum
+  tersedia. Tidak ada status risiko atau format fixture yang ditampilkan.
+- Hash dapat disalin ke clipboard. Jika Clipboard API gagal atau ditolak,
+  bidang teks read-only dan instruksi salin manual ditampilkan tanpa
+  menghapus hasil.
+- Worker dibuat inline dalam bundel halaman sehingga setelah halaman termuat,
+  analisis lokal tetap berjalan saat koneksi diputus (DEC-09, tanpa PWA atau
+  service worker).
+- Library: `hash-wasm` 4.13.0 (MIT). Evaluasi library ada di
+  `../docs/phase-03-hashing-evaluation.md`; hasil ukur perangkat ada di
+  `../docs/phase-03-benchmark.md`.
 
 ### Mode pratinjau (`/pratinjau`)
 
@@ -117,11 +149,12 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 
 ## Batasan / langkah berikut (belum dikerjakan)
 
-- Engine lokal nyata: hash SHA-256 bertahap (Web Worker), identifikasi
-  magic bytes, dan APK Inspector sungguhan (FR-002, FR-003, DEC-08). Sampai
-  Phase 03 tersedia, analisis untuk file asli dinonaktifkan.
-- Backend + provider reputasi (FR-004; DEC-10, DEC-11, DEC-13, DEC-16).
-- Riwayat sesi (FR-008, P1) dan Pengaturan (P1).
+- Identifikasi format magic bytes, parser ZIP, extension mismatch, APK
+  Inspector sungguhan, dan state machine penuh (Phase 04–05).
+- Penilaian risiko lengkap, consent online, backend + provider reputasi, dan
+  riwayat sesi (FR-004, FR-008; DEC-10, DEC-11, DEC-13, DEC-16).
+- PWA/service worker, Android, dan pengujian performa perangkat mobile acuan
+  (target mobile belum diverifikasi).
 
 ## Struktur
 
@@ -129,10 +162,12 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 src/
 ├── app.css / app.html
 ├── lib/
+│   ├── analysis/    constants, types, sha256 (hash-wasm), local-analysis (Worker lifecycle)
 │   ├── components/  layout, ui, scanner, report, apk, privacy, screens, preview
 │   ├── fixtures/    scenarios.ts (data uji + simulasi), preview.ts
 │   ├── state/       kensa.svelte.ts (controller alur + pratinjau QA)
 │   ├── styles/      tokens, typography, base, layout, motion, utilities
+│   ├── workers/     hash.worker.ts (hashing incremental di Worker)
 │   ├── types.ts
 │   └── utils/       format.ts (format byte + validasi file)
 ├── routes/
