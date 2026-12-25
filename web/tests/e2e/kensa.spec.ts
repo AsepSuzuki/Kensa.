@@ -1,8 +1,27 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+const HASH_ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+
+function sha256Text(text: string): string {
+	return createHash('sha256').update(text).digest('hex');
+}
+
+function sha256Zeros(size: number): string {
+	const hash = createHash('sha256');
+	const chunk = Buffer.alloc(1024 * 1024);
+	let remaining = size;
+	while (remaining > 0) {
+		const length = Math.min(remaining, chunk.length);
+		hash.update(chunk.subarray(0, length));
+		remaining -= length;
+	}
+	return hash.digest('hex');
+}
 
 let tempDir = '';
 
@@ -88,7 +107,7 @@ test('halaman utama / memakai mode local dan tidak menampilkan data uji', async 
 	await expect(page.getByRole('button', { name: /APK undangan/ })).toHaveCount(0);
 });
 
-test('picker: file asli menampilkan metadata aktual dan tombol analisis nonaktif', async ({
+test('picker: file asli menampilkan metadata aktual dan tombol analisis aktif', async ({
 	page
 }) => {
 	await page.goto('/');
@@ -106,9 +125,9 @@ test('picker: file asli menampilkan metadata aktual dan tombol analisis nonaktif
 	await expect(page.locator('.kv dd').nth(3)).toHaveText('.pdf');
 	await expect(page.locator('.kv dd').nth(4)).toContainText('Local (bawaan)');
 	const analyze = page.getByRole('button', { name: 'Mulai analisis lokal' });
-	await expect(analyze).toBeDisabled();
+	await expect(analyze).toBeEnabled();
 	await expect(
-		page.getByText('File berhasil dipilih. Fitur analisis lokal belum tersedia pada versi ini.')
+		page.getByText('SHA-256 akan dihitung secara bertahap di perangkat ini.')
 	).toBeVisible();
 	await expectNoCriticalAxe(page);
 });
@@ -286,23 +305,31 @@ test('nama file panjang, Unicode, tanpa ekstensi, dan markup tampil sebagai teks
 	await expect(page.locator('.kv dd').nth(3)).toHaveText('Tanpa ekstensi');
 });
 
-test('nama file yang sama dengan fixture tetap Local tanpa laporan palsu', async ({ page }) => {
+test('nama file yang sama dengan fixture tetap Local dengan hash aktual tanpa laporan palsu', async ({
+	page
+}) => {
 	await page.goto('/');
 	const input = page.locator('input[type="file"]');
+	const content = 'isi teks aman, bukan file fixture';
+	const expectedHash = sha256Text(content);
 
 	for (const name of ['undangan-pernikahan.pdf.apk', 'invoice-pembayaran.scr']) {
 		await input.setInputFiles({
 			name,
 			mimeType: 'application/octet-stream',
-			buffer: Buffer.from('isi teks aman, bukan file fixture')
+			buffer: Buffer.from(content)
 		});
 		await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
 		await expect(page.locator('.selected .kv dd').first()).toHaveText(name);
 		await expect(page.locator('.kv dd').nth(4)).toContainText('Local (bawaan)');
-		await expect(page.getByRole('button', { name: 'Mulai analisis lokal' })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Mulai analisis lokal' })).toBeEnabled();
+		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+		await expect(page.getByText(expectedHash)).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
 		await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Ganti file' }).click();
+		await page.getByRole('button', { name: 'Periksa file lain' }).click();
+		await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
 	}
 });
 
@@ -431,4 +458,189 @@ test('responsif: konten tidak overflow horizontal di 320px', async ({ page }) =>
 	);
 	expect(overflow).toBeLessThanOrEqual(1);
 	await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toBeVisible();
+});
+
+test('analisis lokal: hash SHA-256 aktual, batasan jelas, salin tepat, dan hapus hasil', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'abc.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('abc')
+	});
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
+	await expect(
+		page.getByText(
+			'SHA-256 berhasil dihitung di perangkat ini. Identifikasi format dan penilaian risiko belum tersedia pada versi ini.'
+		)
+	).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
+	await expectNoCriticalAxe(page);
+
+	await page.getByRole('button', { name: 'Salin SHA-256 file' }).click();
+	await expect(page.getByText('Tersalin ke papan klip.')).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(HASH_ABC);
+
+	await page.getByRole('button', { name: 'Hapus hasil' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+	await expect(page.getByText(HASH_ABC)).toHaveCount(0);
+});
+
+test('fallback salin manual tetap tersedia saat Clipboard API ditolak (TC-043)', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: {
+				writeText: () => Promise.reject(new DOMException('ditolak', 'NotAllowedError'))
+			}
+		});
+	});
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'abc.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('abc')
+	});
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Salin SHA-256 file' }).click();
+	const manual = page.getByLabel('SHA-256 file untuk disalin manual');
+	await expect(manual).toBeVisible();
+	await expect(manual).toHaveValue(HASH_ABC);
+	await expect(page.getByText('Penyalinan otomatis gagal.')).toBeVisible();
+	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+});
+
+test('hash 10 MB dan 100 MB cocok dengan referensi independen', async ({ page }) => {
+	test.setTimeout(120_000);
+	for (const size of [10_000_000, 100_000_000]) {
+		const path = createSizedFile(`ukuran-${size}.bin`, size);
+		await page.goto('/');
+		await page.locator('input[type="file"]').setInputFiles(path);
+		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible({
+			timeout: 45_000
+		});
+		await expect(page.locator('.hash-field code')).toHaveText(sha256Zeros(size));
+	}
+});
+
+test('membatalkan hashing di tengah jalan menghentikan proses tanpa hasil sebagian', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const path = createSizedFile('batal-100mb.bin', 100_000_000);
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles(path);
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+	await expect(page.getByRole('progressbar')).toBeVisible();
+	await page.getByRole('button', { name: 'Batalkan analisis' }).click();
+	await expect(page.getByRole('heading', { name: 'Analisis dibatalkan' })).toBeVisible();
+	await page.getByRole('button', { name: 'Kembali ke Scanner', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+});
+
+test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async ({ page }) => {
+	const marker = 'penanda-analisis-7b2e';
+	const content = `token-${marker}`;
+	const expectedHash = sha256Text(content);
+
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'pemanasan.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('pemanasan aset')
+	});
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await page.getByRole('button', { name: 'Periksa file lain' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	await page.waitForLoadState('networkidle');
+
+	const requests: Array<{ method: string; url: string; postData: string | null }> = [];
+	const consoleMessages: string[] = [];
+	page.on('request', (request) => {
+		requests.push({
+			method: request.method(),
+			url: request.url(),
+			postData: request.postData()
+		});
+	});
+	page.on('console', (message) => consoleMessages.push(message.text()));
+
+	const input = page.locator('input[type="file"]');
+	await input.setInputFiles({
+		name: `${marker}.txt`,
+		mimeType: 'text/plain',
+		buffer: Buffer.from(content)
+	});
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.locator('.hash-field code')).toHaveText(expectedHash);
+
+	for (const request of requests) {
+		expect(request.method).toBe('GET');
+		expect(request.postData).toBeNull();
+		expect(request.url).not.toContain(marker);
+		expect(request.url).not.toContain(expectedHash);
+	}
+	expect(consoleMessages.filter((message) => message.includes(marker))).toEqual([]);
+	expect(page.url()).not.toContain(marker);
+	const storage = await page.evaluate(async () => {
+		const idb = indexedDB as IDBFactory & {
+			databases?: () => Promise<{ name?: string }[]>;
+		};
+		const databases = idb.databases ? await idb.databases() : [];
+		return {
+			local: Object.keys(localStorage),
+			session: Object.keys(sessionStorage),
+			indexedDB: databases.map((database) => database.name ?? '')
+		};
+	});
+	expect(storage).toEqual({ local: [], session: [], indexedDB: [] });
+});
+
+test('offline setelah aset termuat: analisis lokal tetap selesai', async ({ page, context }) => {
+	const warmupHash = sha256Text('pemanasan aset');
+	const marker = 'offline-lokal-4d9a';
+	const expectedHash = sha256Text(marker);
+
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'pemanasan.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('pemanasan aset')
+	});
+	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+	await expect(page.locator('.hash-field code')).toHaveText(warmupHash);
+	await page.getByRole('button', { name: 'Periksa file lain' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+
+	await context.setOffline(true);
+	try {
+		await page.locator('input[type="file"]').setInputFiles({
+			name: 'offline.txt',
+			mimeType: 'text/plain',
+			buffer: Buffer.from(marker)
+		});
+		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible({
+			timeout: 15_000
+		});
+		await expect(page.locator('.hash-field code')).toHaveText(expectedHash);
+	} finally {
+		await context.setOffline(false);
+	}
 });

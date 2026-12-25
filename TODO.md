@@ -150,27 +150,27 @@ laporan fixture yang keliru.
 
 ### 3.1 SHA-256 incremental
 
-- [ ] Mengevaluasi library hashing incremental (mis. hash-wasm, @noble/hashes)
-- [ ] Memeriksa lisensi, ukuran bundle, dan kompatibilitas library
-- [ ] Membuat Web Worker untuk analisis lokal
-- [ ] Membaca file secara bertahap (`file.stream()` / `file.slice()`), chunk awal 2 MiB
-- [ ] Menghitung SHA-256 secara incremental
-- [ ] Menghasilkan hash 64 karakter heksadesimal
-- [ ] Menghubungkan progres dengan jumlah byte terproses (0–100%)
-- [ ] Menampilkan SHA-256 aktual pada Detail File
-- [ ] Mengimplementasikan salin hash ke clipboard
-- [ ] Menyediakan opsi salin manual jika clipboard gagal (TC-043)
-- [ ] Memverifikasi hasil terhadap perkakas desktop independen
+- [x] Mengevaluasi library hashing incremental (mis. hash-wasm, @noble/hashes)
+- [x] Memeriksa lisensi, ukuran bundle, dan kompatibilitas library
+- [x] Membuat Web Worker untuk analisis lokal
+- [x] Membaca file secara bertahap (`file.stream()` / `file.slice()`), chunk awal 2 MiB
+- [x] Menghitung SHA-256 secara incremental
+- [x] Menghasilkan hash 64 karakter heksadesimal
+- [x] Menghubungkan progres dengan jumlah byte terproses (0–100%)
+- [x] Menampilkan SHA-256 aktual pada Detail File
+- [x] Mengimplementasikan salin hash ke clipboard
+- [x] Menyediakan opsi salin manual jika clipboard gagal (TC-043)
+- [x] Memverifikasi hasil terhadap perkakas desktop independen
 
 ### 3.2 Worker lifecycle
 
-- [ ] Membatasi satu pemeriksaan aktif
-- [ ] Mengimplementasikan pembatalan Worker (stop total)
-- [ ] Mengimplementasikan timeout analisis lokal 30 detik
-- [ ] Menangani kegagalan Worker dengan opsi coba lagi
-- [ ] Membersihkan referensi file setelah proses berakhir
-- [ ] Mengabaikan hasil pemeriksaan yang sudah dibatalkan
-- [ ] Memastikan UI tetap responsif selama pemeriksaan
+- [x] Membatasi satu pemeriksaan aktif
+- [x] Mengimplementasikan pembatalan Worker (stop total)
+- [x] Mengimplementasikan timeout analisis lokal 30 detik
+- [x] Menangani kegagalan Worker dengan opsi coba lagi
+- [x] Membersihkan referensi file setelah proses berakhir
+- [x] Mengabaikan hasil pemeriksaan yang sudah dibatalkan
+- [x] Memastikan UI tetap responsif selama pemeriksaan
 
 **Test case:** TC-006, TC-011, TC-020, TC-021, TC-027, TC-028, TC-033, TC-043, TC-044
 
@@ -181,8 +181,13 @@ laporan fixture yang keliru.
 - Pembatalan di tengah hashing menghentikan proses
 - Isi file tetap di perangkat
 
-**Catatan:** estimasi waktu pekerjaan ditetapkan setelah spike hashing
-incremental selesai (MVP §19).
+**Catatan:** benchmark desktop dan evaluasi library tercatat di
+`docs/phase-03-benchmark.md` dan `docs/phase-03-hashing-evaluation.md`.
+Perangkat mobile Android acuan dan Firefox stabil terakhir belum diverifikasi,
+sehingga target mobile belum diklaim lulus. Pemeriksaan hash memakai
+`hash-wasm` 4.13.0 (MIT), chunk 2 MiB, timeout 30 detik, dan Worker inline agar
+analisis tetap berjalan offline setelah halaman termuat. Hasil unit test: 47
+lulus; E2E: 22 lulus pada Chromium 159.
 
 ---
 

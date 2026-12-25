@@ -117,7 +117,7 @@ export interface SelectedFile {
 export type FileSelection =
 	| {
 			source: 'local';
-			file: File;
+			file: File | null;
 			metadata: SelectedFile;
 	  }
 	| {

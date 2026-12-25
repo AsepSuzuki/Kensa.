@@ -2,14 +2,14 @@
 
 Dihasilkan otomatis oleh `web/scripts/audit-licenses.mjs` pada 2026-12-25. Schema: baca ulang dengan `npm run audit:licenses` di `web/`.
 
-- Total paket tingkat atas di `node_modules`: **201**
+- Total paket tingkat atas di `node_modules`: **202**
 - Jenis lisensi unik: **7**
 
 ## Ringkasan per lisensi
 
 | Lisensi | Jumlah paket |
 |---|---:|
-| MIT | 161 |
+| MIT | 162 |
 | Apache-2.0 | 19 |
 | BSD-2-Clause | 6 |
 | ISC | 6 |
@@ -135,6 +135,7 @@ Dihasilkan otomatis oleh `web/scripts/audit-licenses.mjs` pada 2026-12-25. Schem
 | glob-parent | 6.0.2 | ISC |
 | globals | 17.15.1 | MIT |
 | graceful-fs | 4.2.12 | BlueOak-1.0.0 |
+| hash-wasm | 4.13.0 | MIT |
 | hashery | 3.0.6 | MIT |
 | hasown | 2.0.4 | MIT |
 | hookified | 3.3.1 | MIT |
