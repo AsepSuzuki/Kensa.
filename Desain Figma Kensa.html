@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Desain Figma Kensa — File Security Analyzer v1.2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF; --soft:#F5F5FA; --ink:#33333B; --strong:#161616; --variant:#47474F; --muted:#707078;
+  --outline:#D6D6DF; --blue:#2F5D8A; --blue-hover:#244A6E; --blue-soft:#E8F0F7;
+  --high:#A50E0E; --high-bg:#FDECEC; --susp:#8A5A00; --susp-bg:#FFF3DC;
+  --ok:#137333; --ok-bg:#E6F4EA; --info:#2F5D8A; --info-bg:#E8F0F7;
+  --canvas:#E9E9EE; --shadow:rgba(22,22,22,.1) 0 5px 30px 0;
+  --col:470px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--canvas);color:var(--ink);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font:inherit;cursor:pointer;min-height:36px}
+a{color:var(--blue)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+/* ---------- board chrome (Figma-style) ---------- */
+.boardbar{background:#2C2C2C;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.boardbar .doc{font-weight:600;font-size:15px}
+.boardbar .doc span{color:#B9B9C4;font-weight:400}
+.boardbar .meta{font-size:12.5px;color:#C9C9D4}
+.boardbar .spacer{flex:1}
+.tag{display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border-radius:999px;background:#3D3D3D;color:#E8E8EE;font-size:12px;font-weight:500}
+.tag.blue{background:var(--blue)}
+.notice{margin:16px auto 0;max-width:1560px;padding:0 20px}
+.notice .box{background:#FFF8E6;border:1px solid #E8C87A;border-radius:16px;padding:14px 18px;font-size:14px;line-height:1.55;color:#5C4300}
+.notice b{color:#3D2C00}
+.controls{position:sticky;top:0;z-index:20;background:rgba(233,233,238,.92);backdrop-filter:blur(8px);
+  padding:14px 20px 10px;max-width:1600px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls .group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.controls .sep{width:1px;height:24px;background:var(--outline);margin:0 4px}
+.controls .lbl{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
+.chip{border:1px solid var(--outline);background:#fff;color:var(--variant);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:500}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.count{font-size:13px;color:var(--muted);margin-left:auto}
+
+/* ---------- frame grid ---------- */
+#board{max-width:1600px;margin:0 auto;padding:10px 20px 64px;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(var(--col),100%),1fr));gap:40px 28px;align-items:start}
+body[data-zoom="s"]{--col:360px} body[data-zoom="l"]{--col:660px}
+.frame-wrap[hidden]{display:none}
+.frame-label{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-size:13px}
+.frame-label .id{font-weight:700;color:#0D99FF}
+.frame-label .name{font-weight:600;color:var(--strong)}
+.frame-label .size{color:var(--muted);font-size:12px}
+.frame-label .inspect{margin-left:auto;border:1px solid var(--outline);background:#fff;border-radius:8px;
+  padding:4px 12px;font-size:12.5px;font-weight:500;color:var(--variant)}
+.frame-label .inspect:hover{border-color:#0D99FF;color:#0D99FF}
+.artboard{background:var(--bg);border-radius:6px;box-shadow:0 2px 14px rgba(22,22,22,.14);overflow:hidden;outline:1px solid rgba(22,22,22,.06)}
+.frame-wrap:hover .artboard{outline:2px solid #0D99FF}
+.artboard.mobile{max-width:340px;margin:0 auto;border-radius:28px;border:6px solid #22222A}
+
+/* ---------- in-frame app UI (DESIGN.md tokens) ---------- */
+.app{padding:0 0 22px;font-size:14px;line-height:1.45}
+.appbar{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--outline)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--strong)}
+.logo .mark{width:28px;height:28px;border-radius:8px;background:var(--blue);display:grid;place-items:center;color:#fff;flex:none}
+.appbar nav{display:flex;gap:16px;margin-left:14px;font-size:13.5px;color:var(--variant);font-weight:500}
+.appbar nav .on{color:var(--blue)}
+.mode{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--outline);
+  border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;color:var(--variant)}
+.mode .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.mode.sim{background:#FFF3DC;border-color:#E8C87A;color:var(--susp)}
+.mode.sim .dot{background:var(--susp)}
+.body{padding:22px 20px 0}
+h1.t{font-size:27px;font-weight:600;color:var(--strong);margin:0 0 6px;line-height:1.24;letter-spacing:-.01em}
+h2.t{font-size:20px;font-weight:500;color:var(--strong);margin:0 0 6px;line-height:1.4}
+.sub{color:var(--variant);margin:0 0 16px;font-size:14.5px}
+.small{font-size:12.5px;color:var(--muted);line-height:1.5}
+.card{background:#fff;border:1px solid var(--outline);border-radius:24px;padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
+.card.flat{box-shadow:none}
+.card.soft{background:var(--soft);box-shadow:none}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--strong)}
+.dropzone{border:2px dashed var(--outline);border-radius:24px;background:var(--soft);padding:30px 18px;text-align:center}
+.dropzone .ic{width:52px;height:52px;border-radius:16px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;margin:0 auto 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;border:1px solid transparent;
+  padding:8px 18px;font-size:14px;font-weight:600;min-height:40px;background:#fff;color:var(--blue)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:hover{background:var(--blue-hover)}
+.btn.ghost{border-color:var(--outline);color:var(--variant)}
+.btn.ghost:hover{border-color:var(--blue);color:var(--blue)}
+.btn.danger-ghost{border-color:var(--outline);color:var(--variant)}
+.btn.danger-ghost:hover{border-color:var(--variant);color:var(--strong)}
+.btn.block{width:100%}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btnrow .btn{flex:1}
+.filerow{display:flex;gap:12px;align-items:center}
+.fileic{width:44px;height:44px;border-radius:12px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;flex:none;font-weight:700;font-size:11px}
+.filerow .fn{font-weight:600;color:var(--strong);word-break:break-all}
+.filerow .fm{font-size:12.5px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;font-size:13.5px}
+.kv dt{color:var(--muted);font-weight:500}
+.kv dd{margin:0;color:var(--strong);font-weight:500;word-break:break-word}
+.hash{display:flex;gap:8px;align-items:center;background:var(--soft);border:1px solid var(--outline);border-radius:8px;padding:8px 10px}
+.hash code{font-size:11.5px;word-break:break-all;color:var(--variant);flex:1}
+.copy{border:1px solid var(--outline);background:#fff;border-radius:8px;padding:4px 12px;font-size:12.5px;font-weight:600;color:var(--blue);flex:none}
+.copy:hover{border-color:var(--blue)}
+.status{border-radius:24px;padding:18px;border:1px solid;margin-bottom:14px}
+.status .head{display:flex;gap:12px;align-items:flex-start}
+.status .sic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:#fff}
+.status h2{margin:0;font-size:20px;font-weight:600;line-height:1.3}
+.status p{margin:4px 0 0;font-size:13.5px;line-height:1.55}
+.status.susp{background:var(--susp-bg);border-color:#E8C87A;color:#5C4300}.status.susp h2{color:var(--susp)}.status.susp .sic{color:var(--susp)}
+.status.high{background:var(--high-bg);border-color:#F0B4B4;color:#5F0A0A}.status.high h2{color:var(--high)}.status.high .sic{color:var(--high)}
+.status.ok{background:var(--ok-bg);border-color:#A8DAB5;color:#0D3B1E}.status.ok h2{color:var(--ok)}.status.ok .sic{color:var(--ok)}
+.status.unknown{background:var(--soft);border-color:var(--outline);color:var(--variant)}.status.unknown h2{color:var(--strong)}.status.unknown .sic{color:var(--muted)}
+.status.info{background:var(--info-bg);border-color:#B9CFE4;color:#1E3A55}.status.info h2{color:var(--info)}.status.info .sic{color:var(--info)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.pill.susp{background:var(--susp-bg);color:var(--susp);border:1px solid #E8C87A}
+.pill.high{background:var(--high-bg);color:var(--high);border:1px solid #F0B4B4}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #A8DAB5}
+.pill.info{background:var(--info-bg);color:var(--info);border:1px solid #B9CFE4}
+.pill.gray{background:var(--soft);color:var(--variant);border:1px solid var(--outline)}
+.pill.sim{background:#161616;color:#FFD166}
+ul.findings{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:13.5px}
+ul.findings li{display:flex;gap:10px;align-items:flex-start;line-height:1.5}
+ul.findings .fi{flex:none;margin-top:1px}
+.reco{background:var(--blue-soft);border-radius:16px;padding:14px 16px;font-size:13.5px;line-height:1.55;color:#1E3A55}
+.reco b{color:var(--blue-hover)}
+.perm{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--outline);border-radius:12px;margin-bottom:8px;background:#fff;flex-wrap:wrap}
+.perm>div{min-width:0;flex:1 1 180px}
+.perm .pill{white-space:normal;text-align:center;line-height:1.35}
+.perm .pn{font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:600;color:var(--strong);word-break:break-all}
+.perm .pc{font-size:12px;color:var(--muted)}
+.perm.sensitive{border-color:#E8C87A;background:#FFFBF2}
+.perm .pill{margin-left:auto;flex:none}
+.progress{height:10px;border-radius:999px;background:var(--soft);border:1px solid var(--outline);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--blue);border-radius:999px}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px;font-size:13.5px}
+.steps li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.steps li.done{color:var(--variant)} .steps li.now{color:var(--strong);font-weight:600}
+.steps .st{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;border:1.5px solid var(--outline);font-size:11px;background:#fff}
+.steps li.done .st{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.now .st{border-color:var(--blue);color:var(--blue)}
+.spinner{width:14px;height:14px;border:2px solid var(--blue-soft);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}html{scroll-behavior:auto}}
+.dialog{max-width:420px;margin:8px auto 0}
+.scrim{background:rgba(22,22,22,.35);border-radius:16px;padding:22px 14px}
+.vendor{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--soft);font-size:13.5px}
+.vendor:last-child{border-bottom:0}
+.vendor .vn{font-weight:500;color:var(--strong)}
+.vendor .vr{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.hist{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--soft)}
+.hist:last-child{border-bottom:0}
+.switch{margin-left:auto;width:46px;height:26px;border-radius:999px;background:var(--outline);position:relative;flex:none;border:0;min-height:26px}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch[aria-checked="true"]{background:var(--blue)}
+.switch[aria-checked="true"]::after{left:23px}
+.setrow{display:flex;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--soft)}
+.setrow:last-child{border-bottom:0}
+.setrow .st-t{font-weight:600;color:var(--strong);font-size:14px}
+.setrow .st-d{font-size:12.5px;color:var(--muted);line-height:1.45}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--outline);border-radius:10px;padding:3px;gap:3px;margin-left:auto;flex:none}
+.seg button{border:0;background:transparent;border-radius:8px;padding:5px 14px;font-size:13px;font-weight:600;color:var(--muted);min-height:32px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(22,22,22,.12)}
+/* foundations */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.sw{border:1px solid var(--outline);border-radius:14px;overflow:hidden;background:#fff}
+.sw i{display:block;height:44px}
+.sw div{padding:7px 10px;font-size:11.5px;line-height:1.45}
+.sw b{display:block;color:var(--strong);font-size:12px}
+.sw span{color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:11px}
+.spec-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+footer{max-width:1600px;margin:0 auto;padding:0 20px 56px;color:var(--variant);font-size:13.5px;line-height:1.65}
+footer .box{background:#fff;border:1px solid var(--outline);border-radius:24px;padding:20px 22px;box-shadow:var(--shadow)}
+footer h2{margin:0 0 8px;font-size:17px;color:var(--strong)}
+dialog#lightbox{border:0;border-radius:20px;padding:0;max-width:min(860px,94vw);width:100%;box-shadow:var(--shadow)}
+dialog#lightbox::backdrop{background:rgba(22,22,22,.55)}
+.lb-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--outline)}
+.lb-head b{color:var(--strong)}
+.lb-head button{margin-left:auto;border:1px solid var(--outline);background:#fff;border-radius:8px;padding:4px 14px;font-weight:600;color:var(--variant)}
+.lb-body{max-height:78vh;overflow:auto;background:var(--canvas);padding:18px}
+.toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translateX(-50%) translateY(16px);background:#161616;color:#fff;border-radius:999px;padding:10px 20px;
+  font-size:13.5px;font-weight:500;opacity:0;pointer-events:none;transition:.25s ease-in-out;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:640px){
+  .appbar nav{display:none}
+  .kv{grid-template-columns:118px 1fr}
+  h1.t{font-size:23px}
+  .controls{padding:12px 14px 8px}.notice{padding:0 14px}#board{padding:8px 14px 48px}
+  .count{display:none}
+}
+</style>
+</head>
+<body data-zoom="m">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L2.5 20h19L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<header class="boardbar">
+  <div class="doc">Kensa — File Security Analyzer <span>/ Papan desain</span></div>
+  <span class="tag blue">PRD &amp; MVP v1.2.0</span>
+  <span class="tag">Disetujui Product Owner · 24 Des 2026</span>
+  <span class="tag">DEC-08 Pilihan A</span>
+  <span class="tag">DEC-09 Pilihan A</span>
+  <span class="tag">DEC-14 · 30 vendor / 30 hari</span>
+  <span class="tag">DEC-15 perangkat acuan</span>
+  <div class="spacer"></div>
+  <div class="meta">21 frame · Bahasa Indonesia · Inter (pengganti Graphik)</div>
+</header>
+
+<div class="notice"><div class="box">
+  <b>Catatan penerapan:</b> papan ini adalah desain Figma-style yang siap dipindahkan ke file Figma Kensa yang sudah ada
+  (<a href="https://www.figma.com/design/9OsFruT8Cv6saQFLVVyf2P" target="_blank" rel="noopener">Kensa — File Security Analyzer</a>).
+  Penerapan langsung ke kanvas Figma baru saja dicoba lagi dan masih tertahan batas panggilan Figma MCP paket Starter, jadi frame di bawah belum masuk ke kanvas tersebut.
+  Papan ini siap dipindahkan ke file Figma Kensa yang sudah ada begitu batasnya pulih, lalu dicek visual di sana.
+</div></div>
+
+<div class="controls" role="toolbar" aria-label="Kontrol papan desain">
+  <span class="lbl">Tampilkan</span>
+  <div class="group" id="filters">
+    <button class="chip" data-filter="all" aria-pressed="true">Semua frame</button>
+    <button class="chip" data-filter="fondasi" aria-pressed="false">Foundations</button>
+    <button class="chip" data-filter="alur" aria-pressed="false">Alur utama</button>
+    <button class="chip" data-filter="hasil" aria-pressed="false">Hasil</button>
+    <button class="chip" data-filter="detail" aria-pressed="false">Detail</button>
+    <button class="chip" data-filter="sistem" aria-pressed="false">Sistem</button>
+    <button class="chip" data-filter="mobile" aria-pressed="false">Mobile</button>
+  </div>
+  <div class="sep" aria-hidden="true"></div>
+  <span class="lbl">Zoom</span>
+  <div class="group" id="zooms">
+    <button class="chip" data-zoom="s" aria-pressed="false">50%</button>
+    <button class="chip" data-zoom="m" aria-pressed="true">75%</button>
+    <button class="chip" data-zoom="l" aria-pressed="false">100%</button>
+  </div>
+  <span class="count" id="count"></span>
+</div>
+
+<main id="board">
+
+<!-- ============ 00 FOUNDATIONS ============ -->
+<section class="frame-wrap" data-cat="fondasi" id="f00">
+  <div class="frame-label"><span class="id">00</span><span class="name">Foundations</span><span class="size">1440 × 1024</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app"><div class="body" style="padding-top:22px">
+    <h1 class="t">Fondasi visual Kensa</h1>
+    <p class="sub">Berdasarkan DESIGN.md iLovePDF, dengan penyesuaian pemilik produk: tombol utama biru, merah hanya untuk Risiko tinggi.</p>
+    <div class="card flat"><h3>Warna permukaan &amp; teks</h3><div class="swatches">
+      <div class="sw"><i style="background:#FFFFFF;border-bottom:1px solid #D6D6DF"></i><div><b>Background</b><span>#FFFFFF</span></div></div>
+      <div class="sw"><i style="background:#F5F5FA"></i><div><b>Surface soft</b><span>#F5F5FA</span></div></div>
+      <div class="sw"><i style="background:#33333B"></i><div><b>On-surface</b><span>#33333B</span></div></div>
+      <div class="sw"><i style="background:#161616"></i><div><b>Strong</b><span>#161616</span></div></div>
+      <div class="sw"><i style="background:#47474F"></i><div><b>Variant</b><span>#47474F</span></div></div>
+      <div class="sw"><i style="background:#707078"></i><div><b>Muted</b><span>#707078</span></div></div>
+      <div class="sw"><i style="background:#D6D6DF"></i><div><b>Outline</b><span>#D6D6DF</span></div></div>
+    </div></div>
+    <div class="card flat"><h3>Warna aksi &amp; status</h3><div class="swatches">
+      <div class="sw"><i style="background:#2F5D8A"></i><div><b>Primary (biru)</b><span>#2F5D8A</span></div></div>
+      <div class="sw"><i style="background:#244A6E"></i><div><b>Primary hover</b><span>#244A6E</span></div></div>
+      <div class="sw"><i style="background:#A50E0E"></i><div><b>Risiko tinggi</b><span>#A50E0E</span></div></div>
+      <div class="sw"><i style="background:#8A5A00"></i><div><b>Mencurigakan</b><span>#8A5A00</span></div></div>
+      <div class="sw"><i style="background:#137333"></i><div><b>Tidak terdeteksi</b><span>#137333</span></div></div>
+      <div class="sw"><i style="background:#2F5D8A"></i><div><b>Informasional</b><span>#2F5D8A</span></div></div>
+    </div>
+    <p class="small" style="margin:12px 0 0">Merah DESIGN.md (#E5322D) tidak dipakai sebagai warna aksi. Merah hanya muncul pada status Risiko tinggi, supaya peringatan paling serius tetap menonjol.</p></div>
+    <div class="card flat"><h3>Tipografi — Inter menggantikan Graphik</h3>
+      <div style="font-size:42px;font-weight:600;line-height:1.24;color:#161616">Periksa file sebelum dibuka</div>
+      <div style="font-size:22px;line-height:1.45;color:#33333B">Headline-md 22px · Hasil pemeriksaan</div>
+      <div style="font-size:16px;line-height:1.25;color:#47474F">Body-md 16px · File dianalisis lokal di perangkat ini.</div>
+      <div style="font-size:13px;line-height:1.38;letter-spacing:.023em;color:#707078">Body-sm 13px · Hanya SHA-256 yang dikirim setelah persetujuan.</div>
+      <div class="mono" style="font-size:12px;color:#47474F;margin-top:6px">Mono · 9f2c…a41b (hash &amp; sidik jari sertifikat)</div>
+    </div>
+    <div class="card flat"><h3>Komponen</h3>
+      <div class="spec-row" style="margin-bottom:14px">
+        <button class="btn primary">Periksa file</button>
+        <button class="btn ghost">Pilih file lain</button>
+        <button class="btn danger-ghost">Batalkan</button>
+      </div>
+      <div class="spec-row">
+        <span class="pill high">Risiko tinggi</span><span class="pill susp">Mencurigakan</span>
+        <span class="pill ok">Tidak terdeteksi</span><span class="pill gray">Tidak dikenal</span>
+        <span class="pill info">Informasional</span><span class="pill sim">SIMULATION</span>
+      </div>
+      <p class="small" style="margin:14px 0 0">Radius kartu 24px · tombol 8px · bayangan rgba(22,22,22,.1) 0 5px 30px · grid spasi 4px · transisi maks. 0,3 detik.</p>
+    </div>
+    <div class="card flat"><h3>Keputusan resmi v1.2.0 — Disetujui Product Owner, 24 Desember 2026</h3>
+      <ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>DEC-08 Pilihan A:</b> APK Inspector minimal masuk MVP inti sebagai FR-010 (nama paket, versi, izin sensitif, sidik jari sertifikat), menggantikan Pilihan B pada v1.1.1.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>DEC-09 Pilihan A:</b> klaim offline dipersempit — analisis lokal tetap berjalan setelah halaman dan aset termuat; PWA pekerjaan lanjutan.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>DEC-14:</b> ambang No Detection 30 vendor dan 30 hari, disepakati untuk pengujian awal dan ditinjau ulang setelah data provider nyata tersedia.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>DEC-15:</b> batas sumber daya dan perangkat acuan disepakati untuk validasi performa.</span></li>
+      </ul>
+      <p class="small" style="margin:12px 0 0">MVP PDF v1.1.1 yang dikirim terakhir sudah digantikan v1.2.0 ini. Yang masih terbuka untuk tahap lanjutan: DEC-10 provider production dan DEC-11 model distribusi.</p></div>
+    <div class="reco"><b>Prinsip produk yang terlihat di semua frame:</b> mode bawaan Local, file tidak pernah diunggah, hanya SHA-256 yang dikirim setelah persetujuan eksplisit, dan izin sensitif saja tidak pernah menghasilkan Risiko tinggi.</div>
+  </div></div></div>
+</section>
+
+<!-- ============ SCR-01 SCANNER ============ -->
+<section class="frame-wrap" data-cat="alur" id="scr01">
+  <div class="frame-label"><span class="id">SCR-01</span><span class="name">Scanner</span><span class="size">1440 × 900 · FR-001</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span class="on">Scanner</span><span>Riwayat sesi</span><span>Privasi</span><span>Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h1 class="t">Periksa file sebelum dibuka</h1>
+      <p class="sub">Kensa mengenali format asli file, menghitung SHA-256, dan memeriksa metadata APK — semuanya lokal di browser ini. File tidak diunggah ke server.</p>
+      <div class="dropzone">
+        <div class="ic"><svg width="26" height="26"><use href="#i-upload"/></svg></div>
+        <div style="font-weight:600;color:#161616;font-size:16px">Seret file ke sini</div>
+        <p class="small" style="margin:6px 0 16px">Satu file, maks. 100 MB. APK, PDF, dokumen Office, arsip ZIP, gambar, dan format umum lainnya.</p>
+        <button class="btn primary">Pilih file</button>
+      </div>
+      <div class="card soft" style="margin-top:14px;display:flex;gap:12px;align-items:flex-start">
+        <svg width="20" height="20" style="color:#2F5D8A;flex:none;margin-top:2px"><use href="#i-lock"/></svg>
+        <div style="font-size:13.5px;line-height:1.55"><b style="color:#161616">Mode Local adalah bawaan.</b>
+        Pemeriksaan reputasi online bersifat opsional: hanya SHA-256 (64 karakter heksadesimal) yang dikirim, dan hanya setelah kamu menyetujuinya.</div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-02 FILE SELECTED ============ -->
+<section class="frame-wrap" data-cat="alur" id="scr02">
+  <div class="frame-label"><span class="id">SCR-02</span><span class="name">File Selected</span><span class="size">1440 × 900 · FR-001, FR-002</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span class="on">Scanner</span><span>Riwayat sesi</span><span>Privasi</span><span>Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">File siap diperiksa</h2>
+      <p class="sub">Identifikasi awal selesai secara lokal. Belum ada data yang dikirim ke mana pun.</p>
+      <div class="card"><div class="filerow"><div class="fileic">APK</div>
+        <div><div class="fn">undangan-pernikahan.pdf.apk</div><div class="fm">14,2 MB · dipilih dari perangkat ini</div></div>
+        <span class="pill susp" style="margin-left:auto">Ekstensi ganda</span></div></div>
+      <div class="card flat"><h3>Identifikasi lokal</h3><dl class="kv">
+        <dt>Format terdeteksi</dt><dd>Android Package (APK) — kontainer ZIP dengan AndroidManifest.xml</dd>
+        <dt>Ekstensi file</dt><dd class="mono">.pdf.apk</dd>
+        <dt>Kesesuaian</dt><dd>Nama file menyamar sebagai PDF, isi sebenarnya aplikasi Android</dd>
+        <dt>Mode</dt><dd>Local (bawaan)</dd>
+      </dl></div>
+      <div class="btnrow"><button class="btn ghost">Ganti file</button><button class="btn primary">Mulai analisis lokal</button></div>
+      <p class="small" style="margin-top:12px">Langkah berikutnya menghitung SHA-256 secara bertahap dan membaca metadata APK. Keduanya berjalan di perangkat ini dan bisa dibatalkan kapan saja.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-03 PRIVACY CONSENT ============ -->
+<section class="frame-wrap" data-cat="alur" id="scr03">
+  <div class="frame-label"><span class="id">SCR-03</span><span class="name">Privacy Consent</span><span class="size">1440 × 900 · FR-006</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body"><div class="scrim"><div class="card dialog" style="margin-bottom:0">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <span style="width:42px;height:42px;border-radius:50%;background:#E8F0F7;color:#2F5D8A;display:grid;place-items:center;flex:none"><svg width="20" height="20"><use href="#i-lock"/></svg></span>
+        <div><h2 class="t" style="margin:0">Periksa reputasi file ini secara online?</h2>
+        <p class="small" style="margin:4px 0 0">Hasil lokal sudah tersedia. Langkah ini opsional.</p></div>
+      </div>
+      <ul class="findings" style="margin-top:16px">
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>Yang dikirim:</b> hanya SHA-256 file ini, lewat backend Kensa ke penyedia reputasi.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>Yang tidak dikirim:</b> isi file, nama file, nama paket, versi, dan izin APK. Metadata itu tetap lokal.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-info"/></svg><span>Hash file yang sudah dikenal penyedia dapat dikaitkan dengan sampel yang telah tercatat di sana.</span></li>
+      </ul>
+      <div class="hash" style="margin-top:14px"><code class="mono">9f2c41ab77e0d3c58a1b6e204f9d8c3a5b71e06d42f8a9c1b3d5e7f0a2c4b6d8e</code></div>
+      <div class="btnrow"><button class="btn ghost">Tidak, tetap lokal</button><button class="btn primary">Setuju, kirim SHA-256</button></div>
+    </div></div></div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-04 PROGRESS ============ -->
+<section class="frame-wrap" data-cat="alur" id="scr04">
+  <div class="frame-label"><span class="id">SCR-04</span><span class="name">Analysis Progress</span><span class="size">1440 × 900 · FR-003, FR-007</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">Menganalisis undangan-pernikahan.pdf.apk</h2>
+      <p class="sub">Semua langkah di bawah berjalan di perangkat ini.</p>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:8px">
+          <span style="font-weight:600;color:#161616">Menghitung SHA-256</span><span class="mono" style="color:#707078">62% · 8,8 / 14,2 MB</span></div>
+        <div class="progress" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i style="width:62%"></i></div>
+        <ul class="steps">
+          <li class="done"><span class="st"><svg width="12" height="12"><use href="#i-check"/></svg></span>Mengenali format file (magic bytes &amp; kontainer ZIP)</li>
+          <li class="done"><span class="st"><svg width="12" height="12"><use href="#i-check"/></svg></span>Memeriksa kesesuaian ekstensi</li>
+          <li class="now"><span class="st"><span class="spinner"></span></span>Menghitung SHA-256 secara bertahap</li>
+          <li><span class="st">4</span>Membaca metadata APK (APK Inspector)</li>
+          <li><span class="st">5</span>Menyusun laporan keamanan</li>
+        </ul>
+      </div>
+      <div class="btnrow"><button class="btn danger-ghost">Batalkan analisis</button></div>
+      <p class="small" style="margin-top:12px">Pembatalan menghentikan proses seketika. Hasil sebagian tidak dicampur dengan pemeriksaan berikutnya.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-05 SUSPICIOUS + APK INSPECTOR ============ -->
+<section class="frame-wrap" data-cat="hasil" id="scr05">
+  <div class="frame-label"><span class="id">SCR-05</span><span class="name">Report — Suspicious + APK Inspector</span><span class="size">1440 × 1200 · FR-005, FR-010</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span class="on">Scanner</span><span>Riwayat sesi</span><span>Privasi</span><span>Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">APK</div>
+        <div><div class="fn">undangan-pernikahan.pdf.apk</div><div class="fm">14,2 MB · Android Package · cakupan: lokal</div></div></div>
+      <div class="status susp"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-alert"/></svg></span>
+        <div><h2>Mencurigakan</h2>
+        <p>File ini menyamar sebagai PDF padahal aplikasi Android, dan meminta izin sensitif. Reputasi online belum diperiksa, jadi status ini berasal dari temuan lokal.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Temuan lokal</h3><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-alert"/></svg><span><b>Ekstensi ganda menyesatkan.</b> Nama berakhiran .pdf.apk; format asli APK.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-alert"/></svg><span><b>2 izin sensitif</b> diminta aplikasi ini (lihat panel APK Inspector).</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#707078"><use href="#i-info"/></svg><span>Reputasi hash belum diperiksa. Kamu bisa memeriksanya dengan persetujuan pengiriman SHA-256.</span></li>
+      </ul></div>
+
+      <div class="card" aria-label="Panel APK Inspector">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0">APK Inspector</h3>
+          <span class="pill info">FR-010</span>
+          <span class="small" style="margin-left:auto;display:inline-flex;gap:5px;align-items:center">
+            <svg width="13" height="13"><use href="#i-lock"/></svg>Diproses lokal di perangkat ini</span>
+        </div>
+        <dl class="kv" style="margin-top:14px">
+          <dt>Nama paket</dt><dd class="mono">com.undangan.pernikahan</dd>
+          <dt>Versi aplikasi</dt><dd>1.0.2 (versionCode 12)</dd>
+        </dl>
+        <h3 style="margin:18px 0 10px;font-size:14px">Izin yang diminta</h3>
+        <div class="perm sensitive"><div><div class="pn">READ_SMS</div><div class="pc">Membaca pesan SMS masuk</div></div>
+          <span class="pill susp">Izin sensitif · Pesan dan panggilan</span></div>
+        <div class="perm sensitive"><div><div class="pn">BIND_ACCESSIBILITY_SERVICE</div><div class="pc">Mengamati dan mengendalikan layar lewat layanan aksesibilitas</div></div>
+          <span class="pill susp">Izin sensitif · Aksesibilitas dan administrasi</span></div>
+        <div class="perm"><div><div class="pn">INTERNET</div><div class="pc">Akses jaringan penuh</div></div>
+          <span class="pill gray">Umum</span></div>
+        <div class="perm"><div><div class="pn">ACCESS_NETWORK_STATE</div><div class="pc">Melihat status koneksi</div></div>
+          <span class="pill gray">Umum</span></div>
+        <h3 style="margin:18px 0 8px;font-size:14px">Sidik jari sertifikat (SHA-256)</h3>
+        <div class="hash"><code class="mono">3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C</code>
+          <button class="copy" data-copy="3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C">Salin</button></div>
+        <p class="small" style="margin:12px 0 0">Nama paket, versi, dan izin adalah metadata lokal dan tidak dikirim ke server. APK tidak dijalankan selama pemeriksaan. Izin sensitif saja tidak pernah menghasilkan status Risiko tinggi — penanda di atas memakai warna peringatan Mencurigakan, bukan merah.</p>
+      </div>
+
+      <div class="reco"><b>Rekomendasi:</b> jangan pasang aplikasi ini. Undangan resmi tidak memerlukan akses SMS dan aksesibilitas. Verifikasi pengirim lewat jalur lain, lalu hapus file ini.</div>
+      <div class="btnrow"><button class="btn ghost">Detail file</button><button class="btn primary">Periksa reputasi online</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-06 HIGH RISK ============ -->
+<section class="frame-wrap" data-cat="hasil" id="scr06">
+  <div class="frame-label"><span class="id">SCR-06</span><span class="name">Report — High Risk</span><span class="size">1440 × 900 · FR-005</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local + reputasi</span></div>
+    <div class="body">
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">EXE</div>
+        <div><div class="fn">invoice-pembayaran.scr</div><div class="fm">2,8 MB · Windows executable · cakupan: lokal + reputasi</div></div></div>
+      <div class="status high"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-alert"/></svg></span>
+        <div><h2>Risiko tinggi</h2>
+        <p>Banyak mesin antivirus mengenali file ini sebagai berbahaya, dan format aslinya tidak sesuai namanya. Jangan buka atau jalankan file ini.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Bukti</h3><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#A50E0E"><use href="#i-alert"/></svg><span><b>38 dari 71 vendor</b> menandai file ini berbahaya pada pemeriksaan reputasi.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#A50E0E"><use href="#i-alert"/></svg><span><b>Format menyamar.</b> Ekstensi .scr, isi sebenarnya executable Windows.</span></li>
+      </ul>
+      <div class="btnrow"><button class="btn ghost">Lihat detail deteksi per vendor</button></div></div>
+      <div class="reco"><b>Rekomendasi:</b> hapus file ini sekarang. Jika sudah terlanjur dibuka, putuskan koneksi, ganti kata sandi penting dari perangkat lain, dan aktifkan verifikasi dua langkah.</div>
+      <div class="btnrow"><button class="btn ghost">Hapus hasil</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-07 NO DETECTION ============ -->
+<section class="frame-wrap" data-cat="hasil" id="scr07">
+  <div class="frame-label"><span class="id">SCR-07</span><span class="name">Report — No Detection</span><span class="size">1440 × 900 · FR-005</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local + reputasi</span></div>
+    <div class="body">
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">PDF</div>
+        <div><div class="fn">modul-sistem-operasi.pdf</div><div class="fm">5,1 MB · PDF · cakupan: lokal + reputasi</div></div></div>
+      <div class="status ok"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-check"/></svg></span>
+        <div><h2>Tidak terdeteksi</h2>
+        <p>Tidak ada vendor yang menandai file ini, dan formatnya sesuai ekstensi. Ini bukan jaminan file pasti aman — hanya berarti tidak ada deteksi yang dikenal.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Ringkasan</h3><dl class="kv">
+        <dt>Deteksi vendor</dt><dd>0 dari 71 vendor</dd>
+        <dt>Format</dt><dd>PDF, sesuai ekstensi .pdf</dd>
+        <dt>Temuan lokal</dt><dd>Tidak ada</dd>
+        <dt>Sumber reputasi</dt><dd>Penyedia reputasi (hash diperiksa atas persetujuanmu)</dd>
+        <dt>Ambang DEC-14</dt><dd>Terpenuhi: minimal 30 vendor memberi hasil dan laporan tidak lebih tua dari 30 hari (pengujian awal)</dd>
+      </dl></div>
+      <div class="btnrow"><button class="btn ghost">Detail file</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-08 UNKNOWN ============ -->
+<section class="frame-wrap" data-cat="hasil" id="scr08">
+  <div class="frame-label"><span class="id">SCR-08</span><span class="name">Report — Unknown</span><span class="size">1440 × 900 · FR-005</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local + reputasi</span></div>
+    <div class="body">
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">APK</div>
+        <div><div class="fn">aplikasi-kasir-v2.apk</div><div class="fm">21,4 MB · Android Package · cakupan: lokal + reputasi</div></div></div>
+      <div class="status unknown"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-eye"/></svg></span>
+        <div><h2>Tidak dikenal</h2>
+        <p>Penyedia reputasi belum pernah melihat hash file ini, jadi belum ada data vendor. Tidak dikenal bukan berarti aman, dan bukan pula berarti berbahaya.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Yang sudah diketahui dari pemeriksaan lokal</h3><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span>Format APK valid dan sesuai ekstensi, tanpa penyamaran nama.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span>Tidak ada izin sensitif yang terdeteksi pada APK Inspector.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#707078"><use href="#i-info"/></svg><span>APK hasil repack umumnya memang tidak dikenal penyedia — karena itu metadata lokal tetap ditampilkan penuh.</span></li>
+      </ul></div>
+      <div class="reco"><b>Rekomendasi:</b> pasang hanya jika kamu yakin dengan sumbernya. Bandingkan sidik jari sertifikat di Detail file dengan versi resmi dari pengembang.</div>
+      <div class="btnrow"><button class="btn ghost">Detail file &amp; APK Inspector</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-09 FILE DETAILS ============ -->
+<section class="frame-wrap" data-cat="detail" id="scr09">
+  <div class="frame-label"><span class="id">SCR-09</span><span class="name">File Details + APK Inspector</span><span class="size">1440 × 1200 · FR-002, FR-010</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">Detail file</h2>
+      <p class="sub">undangan-pernikahan.pdf.apk · status <span class="pill susp">Mencurigakan</span></p>
+      <div class="card flat"><h3>Identitas file</h3><dl class="kv">
+        <dt>Nama file</dt><dd class="mono">undangan-pernikahan.pdf.apk</dd>
+        <dt>Ukuran</dt><dd>14,2 MB (14.891.520 byte)</dd>
+        <dt>Format terdeteksi</dt><dd>Android Package (APK)</dd>
+        <dt>Status identifikasi</dt><dd>Teridentifikasi, ekstensi menyesatkan</dd>
+        <dt>Cakupan analisis</dt><dd>Lokal saja (reputasi belum diperiksa)</dd>
+      </dl>
+      <h3 style="margin:18px 0 8px;font-size:14px">SHA-256 file</h3>
+      <div class="hash"><code class="mono">9f2c41ab77e0d3c58a1b6e204f9d8c3a5b71e06d42f8a9c1b3d5e7f0a2c4b6d8e</code>
+        <button class="copy" data-copy="9f2c41ab77e0d3c58a1b6e204f9d8c3a5b71e06d42f8a9c1b3d5e7f0a2c4b6d8e">Salin</button></div></div>
+
+      <div class="card" aria-label="Panel APK Inspector">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0">APK Inspector</h3><span class="pill info">FR-010</span>
+          <span class="small" style="margin-left:auto;display:inline-flex;gap:5px;align-items:center">
+            <svg width="13" height="13"><use href="#i-lock"/></svg>Diproses lokal di perangkat ini</span>
+        </div>
+        <dl class="kv" style="margin-top:14px">
+          <dt>Nama paket</dt><dd class="mono">com.undangan.pernikahan</dd>
+          <dt>Versi aplikasi</dt><dd>1.0.2 (versionCode 12)</dd>
+          <dt>Manifest</dt><dd>Terbaca penuh (batas baca 4 MiB, maks. 500 izin)</dd>
+        </dl>
+        <h3 style="margin:18px 0 10px;font-size:14px">Izin yang diminta</h3>
+        <div class="perm sensitive"><div><div class="pn">READ_SMS</div><div class="pc">Membaca pesan SMS masuk</div></div>
+          <span class="pill susp">Izin sensitif · Pesan dan panggilan</span></div>
+        <div class="perm sensitive"><div><div class="pn">BIND_ACCESSIBILITY_SERVICE</div><div class="pc">Layanan aksesibilitas</div></div>
+          <span class="pill susp">Izin sensitif · Aksesibilitas dan administrasi</span></div>
+        <div class="perm"><div><div class="pn">INTERNET</div><div class="pc">Akses jaringan penuh</div></div><span class="pill gray">Umum</span></div>
+        <div class="perm"><div><div class="pn">ACCESS_NETWORK_STATE</div><div class="pc">Melihat status koneksi</div></div><span class="pill gray">Umum</span></div>
+        <h3 style="margin:18px 0 8px;font-size:14px">Sidik jari sertifikat (SHA-256)</h3>
+        <div class="hash"><code class="mono">3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C</code>
+          <button class="copy" data-copy="3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C">Salin</button></div>
+        <p class="small" style="margin:12px 0 0">Metadata APK tidak dikirim ke server dan APK tidak dijalankan. Keadaan lain yang digambar pada spesifikasi panel: tanpa izin sensitif, manifest tidak dapat diuraikan (pesan parsial, hasil lain tetap berlaku), dan configuration APK tanpa classes.dex tampil normal tanpa label rusak.</p>
+      </div>
+      <div class="btnrow"><button class="btn ghost">Kembali ke laporan</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-10 DETECTION DETAILS ============ -->
+<section class="frame-wrap" data-cat="detail" id="scr10">
+  <div class="frame-label"><span class="id">SCR-10</span><span class="name">Detection Details</span><span class="size">1440 × 900 · FR-004, FR-005</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local + reputasi</span></div>
+    <div class="body">
+      <h2 class="t">Detail deteksi</h2>
+      <p class="sub">invoice-pembayaran.scr · <span class="pill high">Risiko tinggi</span> · 38 dari 71 vendor menandai berbahaya</p>
+      <div class="card flat">
+        <div class="vendor"><span class="vn">Vendor A</span><span class="pill high">Berbahaya</span><span class="vr mono">Trojan.GenericKD</span></div>
+        <div class="vendor"><span class="vn">Vendor B</span><span class="pill high">Berbahaya</span><span class="vr mono">Win32.Trojan.Agent</span></div>
+        <div class="vendor"><span class="vn">Vendor C</span><span class="pill susp">Mencurigakan</span><span class="vr mono">Heur.Suspicious</span></div>
+        <div class="vendor"><span class="vn">Vendor D</span><span class="pill ok">Bersih</span><span class="vr">Tidak ada deteksi</span></div>
+        <div class="vendor"><span class="vn">Vendor E</span><span class="pill gray">Tidak mendukung</span><span class="vr">Format tidak dianalisis</span></div>
+        <p class="small" style="margin:12px 0 0">Menampilkan 5 dari 71 vendor. Nama vendor dan label deteksi berasal dari penyedia reputasi; Kensa tidak mengubah label tersebut. Contoh pada frame ini memakai nama samaran.</p>
+      </div>
+      <div class="card soft"><h3>Cakupan &amp; batasan</h3>
+        <p style="margin:0;font-size:13.5px;line-height:1.6">Penilaian akhir disusun di perangkat ini dari temuan lokal dan reputasi. Temuan lokal yang Mencurigakan tidak dilemahkan oleh reputasi bersih, dan sebaliknya bukti reputasi kuat tetap menghasilkan Risiko tinggi.</p></div>
+      <div class="btnrow"><button class="btn ghost">Kembali ke laporan</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-11 ERROR / OFFLINE ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr11">
+  <div class="frame-label"><span class="id">SCR-11</span><span class="name">Error / Offline</span><span class="size">1440 × 900 · DEC-09</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot" style="background:#8A5A00"></span>Offline</span></div>
+    <div class="body">
+      <div class="status unknown"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-info"/></svg></span>
+        <div><h2>Koneksi terputus — analisis lokal tetap berjalan</h2>
+        <p>Halaman dan aset sudah termuat, jadi identifikasi format, SHA-256, dan APK Inspector tetap bisa dipakai. Pemeriksaan reputasi online menunggu koneksi kembali.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Keadaan error lain pada frame ini</h3><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-alert"/></svg><span><b>File terlalu besar.</b> Batas MVP 100 MB; file tidak diproses sebagian.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-alert"/></svg><span><b>Manifest tidak dapat diuraikan.</b> Sebagian metadata APK tidak dapat dibaca. Hasil lain tetap berlaku.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#707078"><use href="#i-info"/></svg><span><b>Reputasi gagal dimuat.</b> Laporan lokal ditampilkan sebagai laporan parsial, tanpa statistik karangan.</span></li>
+      </ul></div>
+      <p class="small">Sesuai DEC-09, membuka ulang situs saat offline belum dijanjikan pada MVP. PWA dan service worker adalah pekerjaan lanjutan setelah MVP tervalidasi.</p>
+      <div class="btnrow"><button class="btn ghost">Coba lagi reputasi</button><button class="btn primary">Lanjut analisis lokal</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-12 CANCELLED ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr12">
+  <div class="frame-label"><span class="id">SCR-12</span><span class="name">Analysis Cancelled</span><span class="size">1440 × 900 · FR-007, FR-009</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body" style="text-align:center;padding-top:44px">
+      <span style="width:64px;height:64px;border-radius:50%;background:#F5F5FA;border:1px solid #D6D6DF;color:#707078;display:inline-grid;place-items:center">
+        <svg width="28" height="28"><use href="#i-x"/></svg></span>
+      <h2 class="t" style="margin-top:18px">Analisis dibatalkan</h2>
+      <p class="sub" style="max-width:420px;margin:0 auto 20px">Proses dihentikan atas permintaanmu. Tidak ada hasil sebagian yang disimpan, dan tidak ada data yang dikirim.</p>
+      <div class="btnrow" style="max-width:420px;margin:0 auto"><button class="btn ghost">Kembali ke Scanner</button><button class="btn primary">Pilih file lagi</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-13 PRIVACY ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr13">
+  <div class="frame-label"><span class="id">SCR-13</span><span class="name">Privacy</span><span class="size">1440 × 900 · FR-006</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span>Scanner</span><span>Riwayat sesi</span><span class="on">Privasi</span><span>Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h1 class="t" style="font-size:26px">Privasi di Kensa</h1>
+      <p class="sub">Kensa dirancang privacy-first: pemeriksaan utama tidak memerlukan akun dan tidak mengunggah file.</p>
+      <div class="card flat"><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>File tidak pernah diunggah.</b> Identifikasi format, hash, dan metadata APK diproses lokal di browser.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>Hanya SHA-256 yang dapat dikirim,</b> itu pun hanya setelah persetujuan eksplisit pada dialog consent.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>Metadata APK tetap lokal.</b> Nama paket, versi, izin, dan sidik jari sertifikat tidak dikirim ke backend.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span><b>Tanpa akun, tanpa database.</b> Riwayat hanya hidup di sesi browser ini dan hilang saat tab ditutup.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-info"/></svg><span>Hash yang sudah dikenal penyedia reputasi dapat dikaitkan dengan sampel yang tercatat di sana — itu sebabnya consent selalu diminta lebih dulu.</span></li>
+      </ul></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-14 SIMULATION ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr14">
+  <div class="frame-label"><span class="id">SCR-14</span><span class="name">Simulation State</span><span class="size">1440 × 900 · mode Simulation</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode sim"><span class="dot"></span>Simulation</span></div>
+    <div class="body">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+        <span class="pill sim" style="font-size:13px;padding:5px 14px">SIMULATION</span>
+        <span class="small">Data fixture lokal untuk pengujian internal — bukan reputasi nyata, dan tidak ada permintaan jaringan yang memuat SHA-256.</span>
+      </div>
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">BIN</div>
+        <div><div class="fn">eicar-test-file.txt</div><div class="fm">68 byte · berkas uji EICAR · sumber: SIMULATION</div></div></div>
+      <div class="status high"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-alert"/></svg></span>
+        <div><h2>Risiko tinggi <span class="pill sim" style="vertical-align:middle">SIMULATION</span></h2>
+        <p>Fixture simulasi menandai berkas uji ini sebagai berbahaya. Label SIMULATION tampil di ringkasan, detail, dan riwayat supaya hasil ini tidak pernah disangka reputasi sungguhan.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Skenario demo</h3>
+        <div class="spec-row">
+          <button class="btn ghost">EICAR — Risiko tinggi</button>
+          <button class="btn ghost">APK undangan — Mencurigakan</button>
+          <button class="btn ghost">PDF bersih — Tidak terdeteksi</button>
+          <button class="btn ghost">Hash asing — Tidak dikenal</button>
+        </div>
+        <p class="small" style="margin:12px 0 0">Hash di luar fixture menghasilkan status Tidak dikenal berlabel SIMULATION, tanpa statistik karangan. Dialog consent online tidak ditampilkan pada mode ini.</p></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-15 INFORMATIONAL ============ -->
+<section class="frame-wrap" data-cat="hasil" id="scr15">
+  <div class="frame-label"><span class="id">SCR-15</span><span class="name">Report — Informational</span><span class="size">1440 × 900 · FR-005</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <div class="filerow" style="margin-bottom:14px"><div class="fileic">PNG</div>
+        <div><div class="fn">poster-kegiatan.png</div><div class="fm">1,9 MB · isi sebenarnya JPEG · cakupan: lokal</div></div></div>
+      <div class="status info"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-info"/></svg></span>
+        <div><h2>Informasi tambahan</h2>
+        <p>Ekstensi .png tetapi isi file JPEG. Ketidaksesuaian gambar seperti ini umum terjadi saat file diganti nama, dan tidak dengan sendirinya berarti berbahaya.</p></div>
+      </div></div>
+      <div class="card flat"><h3>Temuan lokal</h3><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#2F5D8A"><use href="#i-info"/></svg><span>Format terdeteksi JPEG, ekstensi PNG. Status Informasional, bukan Mencurigakan.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span>Tidak ada konten aktif atau skrip tersembunyi yang terdeteksi pada pemeriksaan lokal.</span></li>
+      </ul></div>
+      <div class="btnrow"><button class="btn ghost">Detail file</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-16 HISTORY ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr16">
+  <div class="frame-label"><span class="id">SCR-16</span><span class="name">Session History</span><span class="size">1440 × 900 · FR-008 (P1)</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span>Scanner</span><span class="on">Riwayat sesi</span><span>Privasi</span><span>Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">Riwayat sesi ini</h2>
+      <p class="sub">Hanya ringkasan hasil, tanpa isi file. Riwayat hilang saat tab ditutup.</p>
+      <div class="card flat" style="padding-top:6px;padding-bottom:6px">
+        <div class="hist"><div class="fileic">APK</div><div><div class="fn" style="font-weight:600;color:#161616">undangan-pernikahan.pdf.apk</div>
+          <div class="fm" style="font-size:12.5px;color:#707078">14,2 MB · lokal</div></div>
+          <span class="pill susp" style="margin-left:auto">Mencurigakan</span></div>
+        <div class="hist"><div class="fileic">PDF</div><div><div class="fn" style="font-weight:600;color:#161616">modul-sistem-operasi.pdf</div>
+          <div class="fm" style="font-size:12.5px;color:#707078">5,1 MB · lokal + reputasi</div></div>
+          <span class="pill ok" style="margin-left:auto">Tidak terdeteksi</span></div>
+        <div class="hist"><div class="fileic">BIN</div><div><div class="fn" style="font-weight:600;color:#161616">eicar-test-file.txt</div>
+          <div class="fm" style="font-size:12.5px;color:#707078">68 byte · fixture</div></div>
+          <span style="margin-left:auto;display:flex;gap:6px"><span class="pill sim">SIMULATION</span><span class="pill high">Risiko tinggi</span></span></div>
+      </div>
+      <div class="btnrow"><button class="btn danger-ghost">Hapus riwayat sesi</button><button class="btn primary">Periksa file baru</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-17 SETTINGS ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr17">
+  <div class="frame-label"><span class="id">SCR-17</span><span class="name">Settings</span><span class="size">1440 × 900 · P1</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <nav><span>Scanner</span><span>Riwayat sesi</span><span>Privasi</span><span class="on">Pengaturan</span></nav>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">Pengaturan</h2>
+      <p class="sub">Pengaturan hanya berlaku untuk sesi browser ini.</p>
+      <div class="card flat" style="padding-top:4px;padding-bottom:4px">
+        <div class="setrow"><div><div class="st-t">Mode analisis</div>
+          <div class="st-d">Local adalah bawaan. Simulation untuk pengujian internal berlabel SIMULATION.</div></div>
+          <div class="seg" role="group" aria-label="Mode analisis">
+            <button aria-pressed="true">Local</button><button aria-pressed="false">Simulation</button></div></div>
+        <div class="setrow"><div><div class="st-t">Tawarkan pemeriksaan reputasi</div>
+          <div class="st-d">Tampilkan dialog persetujuan pengiriman SHA-256 setelah analisis lokal.</div></div>
+          <button class="switch" role="switch" aria-checked="true" aria-label="Tawarkan pemeriksaan reputasi"></button></div>
+        <div class="setrow"><div><div class="st-t">Simpan riwayat sesi</div>
+          <div class="st-d">Ringkasan hasil selama tab terbuka, tanpa isi file.</div></div>
+          <button class="switch" role="switch" aria-checked="true" aria-label="Simpan riwayat sesi"></button></div>
+        <div class="setrow"><div><div class="st-t">Bahasa antarmuka</div>
+          <div class="st-d">Rekomendasi dikirim sebagai kode dan diterjemahkan di perangkat ini.</div></div>
+          <div class="seg" role="group" aria-label="Bahasa"><button aria-pressed="true">Indonesia</button><button aria-pressed="false">English</button></div></div>
+      </div>
+      <p class="small">Mode Live (penyedia reputasi nyata) hanya aktif untuk pengujian internal yang memenuhi ketentuan lisensi; jalur provider production masih keputusan terbuka DEC-10.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SCR-18 PARTIAL / EMPTY ============ -->
+<section class="frame-wrap" data-cat="sistem" id="scr18">
+  <div class="frame-label"><span class="id">SCR-18</span><span class="name">Partial Report &amp; Empty State</span><span class="size">1440 × 900 · FR-005, FR-009</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard"><div class="app">
+    <div class="appbar"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body">
+      <h2 class="t">Laporan parsial</h2>
+      <p class="sub">arsip-tugas.zip · cakupan: <span class="pill gray">partial</span></p>
+      <div class="status info"><div class="head">
+        <span class="sic"><svg width="22" height="22"><use href="#i-info"/></svg></span>
+        <div><h2>Sebagian pemeriksaan belum selesai</h2>
+        <p>Identifikasi format dan hash selesai, tetapi reputasi tidak terjangkau. Status akhir belum ditetapkan — Kensa tidak mengarang statistik vendor.</p></div>
+      </div></div>
+      <div class="card flat"><ul class="findings">
+        <li><svg class="fi" width="17" height="17" style="color:#137333"><use href="#i-check"/></svg><span>Format ZIP valid, sesuai ekstensi, subtipe kontainer teridentifikasi.</span></li>
+        <li><svg class="fi" width="17" height="17" style="color:#8A5A00"><use href="#i-alert"/></svg><span>Reputasi hash belum diperoleh. Coba lagi saat koneksi pulih, atau lanjut dengan hasil lokal saja.</span></li>
+      </ul></div>
+      <div class="card soft" style="text-align:center;padding:26px 18px">
+        <div style="font-weight:600;color:#161616">Belum ada file yang diperiksa pada sesi ini</div>
+        <p class="small" style="margin:6px 0 14px">Keadaan kosong Riwayat sesi dan Scanner setelah Hapus hasil (FR-009).</p>
+        <button class="btn primary">Pilih file untuk diperiksa</button>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ MOBILE SCANNER ============ -->
+<section class="frame-wrap" data-cat="mobile" id="mob01">
+  <div class="frame-label"><span class="id">MOB-01</span><span class="name">Mobile Scanner</span><span class="size">390 × 844</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard mobile"><div class="app">
+    <div class="appbar" style="padding:14px 16px"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body" style="padding:20px 16px 0">
+      <h1 class="t" style="font-size:24px">Periksa file sebelum dibuka</h1>
+      <p class="sub" style="font-size:14px">Analisis lokal di perangkat ini. File tidak diunggah.</p>
+      <div class="dropzone" style="padding:26px 14px">
+        <div class="ic"><svg width="26" height="26"><use href="#i-upload"/></svg></div>
+        <div style="font-weight:600;color:#161616">Pilih file dari perangkat</div>
+        <p class="small" style="margin:6px 0 16px">Satu file, maks. 100 MB.</p>
+        <button class="btn primary block">Pilih file</button>
+      </div>
+      <div class="card soft" style="margin-top:14px;display:flex;gap:10px;align-items:flex-start">
+        <svg width="18" height="18" style="color:#2F5D8A;flex:none;margin-top:2px"><use href="#i-lock"/></svg>
+        <div style="font-size:13px;line-height:1.55">Hanya SHA-256 yang dikirim untuk reputasi online, dan hanya setelah persetujuanmu.</div>
+      </div>
+      <div class="btnrow"><button class="btn ghost">Riwayat sesi</button><button class="btn ghost">Privasi</button></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ MOBILE REPORT APK ============ -->
+<section class="frame-wrap" data-cat="mobile" id="mob02">
+  <div class="frame-label"><span class="id">MOB-02</span><span class="name">Mobile Report — APK</span><span class="size">390 × 844 · FR-010</span><button class="inspect">Perbesar</button></div>
+  <div class="artboard mobile"><div class="app">
+    <div class="appbar" style="padding:14px 16px"><div class="logo"><span class="mark"><svg width="16" height="16"><use href="#i-shield"/></svg></span>Kensa</div>
+      <span class="mode"><span class="dot"></span>Local</span></div>
+    <div class="body" style="padding:18px 16px 0">
+      <div class="filerow" style="margin-bottom:12px"><div class="fileic">APK</div>
+        <div><div class="fn" style="font-size:14px">undangan-pernikahan.pdf.apk</div><div class="fm">14,2 MB · lokal</div></div></div>
+      <div class="status susp" style="padding:16px"><div class="head">
+        <span class="sic"><svg width="20" height="20"><use href="#i-alert"/></svg></span>
+        <div><h2 style="font-size:18px">Mencurigakan</h2>
+        <p>Menyamar sebagai PDF dan meminta izin sensitif.</p></div>
+      </div></div>
+      <div class="card" style="padding:16px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:15px">APK Inspector</h3><span class="pill info">FR-010</span></div>
+        <p class="small" style="margin:6px 0 12px;display:flex;gap:5px;align-items:center">
+          <svg width="13" height="13"><use href="#i-lock"/></svg>Diproses lokal di perangkat ini</p>
+        <dl class="kv" style="grid-template-columns:104px 1fr">
+          <dt>Nama paket</dt><dd class="mono" style="font-size:12.5px">com.undangan.pernikahan</dd>
+          <dt>Versi</dt><dd>1.0.2 (12)</dd>
+        </dl>
+        <div style="margin-top:14px">
+          <div class="perm sensitive"><div><div class="pn">READ_SMS</div><div class="pc">Pesan dan panggilan</div></div>
+            <span class="pill susp">Sensitif</span></div>
+          <div class="perm sensitive"><div><div class="pn">BIND_ACCESSIBILITY_SERVICE</div><div class="pc">Aksesibilitas dan administrasi</div></div>
+            <span class="pill susp">Sensitif</span></div>
+          <div class="perm"><div><div class="pn">INTERNET</div><div class="pc">Akses jaringan</div></div>
+            <span class="pill gray">Umum</span></div>
+        </div>
+        <h3 style="margin:16px 0 8px;font-size:13.5px">Sidik jari sertifikat (SHA-256)</h3>
+        <div class="hash"><code class="mono">3A:7F:19:C4:…:73:BE:29:9C</code>
+          <button class="copy" data-copy="3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C">Salin</button></div>
+        <p class="small" style="margin:12px 0 0">Metadata APK tidak dikirim ke server. APK tidak dijalankan. Izin sensitif saja tidak pernah jadi Risiko tinggi.</p>
+      </div>
+      <div class="reco"><b>Rekomendasi:</b> jangan pasang aplikasi ini. Verifikasi pengirim lewat jalur lain.</div>
+      <div class="btnrow"><button class="btn ghost">Detail file</button><button class="btn primary">Periksa file lain</button></div>
+    </div>
+  </div></div>
+</section>
+
+</main>
+
+<footer><div class="box">
+  <h2>Acuan &amp; catatan pemindahan ke Figma</h2>
+  <p style="margin:0 0 10px">Papan ini disusun dari PRD dan MVP Kensa v1.2.0 yang berstatus Disetujui oleh Product Owner pada 24 Desember 2026, DESIGN.md iLovePDF dengan penyesuaian pemilik produk (tombol utama biru #2F5D8A, merah hanya Risiko tinggi, Inter menggantikan Graphik), serta spesifikasi panel APK Inspector FR-010 hasil DEC-08 Pilihan A. DEC-09 Pilihan A mempersempit klaim offline dan menjadikan PWA pekerjaan lanjutan; DEC-14 menetapkan ambang No Detection 30 vendor dan 30 hari untuk pengujian awal; DEC-15 menetapkan perangkat acuan. MVP PDF v1.1.1 sudah digantikan v1.2.0.</p>
+  <p style="margin:0 0 10px">Penerapan langsung ke kanvas Figma baru saja dicoba lagi dan masih tertahan batas panggilan Figma MCP paket Starter. Papan ini siap dipindahkan ke file <a href="https://www.figma.com/design/9OsFruT8Cv6saQFLVVyf2P" target="_blank" rel="noopener">Kensa — File Security Analyzer</a> yang sudah ada: buat frame sesuai label SCR di atas, terapkan token pada frame 00 Foundations, lalu cek visual sebelum dinyatakan selesai.</p>
+  <p style="margin:0">Contoh isi frame (nama file, hash, sidik jari sertifikat, nama vendor samaran) adalah data contoh untuk desain, bukan hasil pemeriksaan nyata. Keputusan yang masih terbuka: DEC-10 provider production dan DEC-11 model distribusi.</p>
+</div></footer>
+
+<dialog id="lightbox" aria-label="Pratinjau frame">
+  <div class="lb-head"><b id="lb-title">Frame</b><button id="lb-close">Tutup</button></div>
+  <div class="lb-body" id="lb-body"></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var frames = Array.prototype.slice.call(document.querySelectorAll('.frame-wrap'));
+  var count = document.getElementById('count');
+  function updateCount(){
+    var visible = frames.filter(function(f){ return !f.hidden; }).length;
+    count.textContent = visible + ' dari ' + frames.length + ' frame';
+  }
+  updateCount();
+
+  var filterBtns = document.querySelectorAll('#filters .chip');
+  filterBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      filterBtns.forEach(function(b){ b.setAttribute('aria-pressed','false'); });
+      btn.setAttribute('aria-pressed','true');
+      var f = btn.getAttribute('data-filter');
+      frames.forEach(function(fr){ fr.hidden = !(f === 'all' || fr.getAttribute('data-cat') === f); });
+      updateCount();
+    });
+  });
+
+  var zoomBtns = document.querySelectorAll('#zooms .chip');
+  zoomBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      zoomBtns.forEach(function(b){ b.setAttribute('aria-pressed','false'); });
+      btn.setAttribute('aria-pressed','true');
+      document.body.setAttribute('data-zoom', btn.getAttribute('data-zoom'));
+    });
+  });
+
+  var toast = document.getElementById('toast'), toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2200);
+  }
+  document.querySelectorAll('.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var text = btn.getAttribute('data-copy');
+      function done(){ showToast('Tersalin ke papan klip'); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+      } else { fallback(); }
+      function fallback(){
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); }
+        catch(e){ showToast('Gagal menyalin — salin manual dari teks di samping'); }
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  /* segmented controls + switches inside frames behave like the real UI */
+  document.querySelectorAll('.seg').forEach(function(seg){
+    seg.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click', function(){
+        seg.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed','false'); });
+        b.setAttribute('aria-pressed','true');
+      });
+    });
+  });
+  document.querySelectorAll('.switch').forEach(function(sw){
+    sw.addEventListener('click', function(){
+      sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    });
+  });
+
+  var dialog = document.getElementById('lightbox');
+  var lbBody = document.getElementById('lb-body');
+  var lbTitle = document.getElementById('lb-title');
+  document.querySelectorAll('.frame-wrap').forEach(function(fr){
+    var btn = fr.querySelector('.inspect');
+    if (!btn) return;
+    btn.addEventListener('click', function(){
+      var id = fr.querySelector('.frame-label .id').textContent;
+      var name = fr.querySelector('.frame-label .name').textContent;
+      lbTitle.textContent = id + ' — ' + name;
+      lbBody.innerHTML = '';
+      var clone = fr.querySelector('.artboard').cloneNode(true);
+      clone.querySelectorAll('[id]').forEach(function(el){ el.removeAttribute('id'); });
+      lbBody.appendChild(clone);
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open','');
+    });
+  });
+  document.getElementById('lb-close').addEventListener('click', function(){ dialog.close(); });
+  dialog.addEventListener('click', function(e){ if (e.target === dialog) dialog.close(); });
+})();
+</script>
+</body>
+</html>

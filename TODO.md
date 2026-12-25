@@ -1,0 +1,760 @@
+# TODO — Kensa MVP
+
+**Versi target:** `v0.1.0-alpha`
+**Platform:** Website (SvelteKit + TypeScript + Tailwind CSS)
+**Direktori proyek:** `~/kensa/web/`
+**Target deployment:** Localhost untuk pengujian internal
+**Status dokumen:** Living document — diperbarui mengikuti progres implementasi
+
+> Dokumen ini adalah checklist utama pengembangan Kensa. Setiap pekerjaan
+> sebaiknya ditandai selesai hanya setelah implementasi **dan** verifikasi
+> (test/bukti) terkait terpenuhi, bukan hanya setelah kode ditulis.
+
+---
+
+## Acuan
+
+| Dokumen | Versi | Fungsi |
+|---|---|---|
+| `PRD.md` | 1.1.1 (disetujui PO, 24 Des 2026) | Persyaratan produk dan perilaku sistem |
+| `MVP.md` | 1.1.1 (disetujui PO, 24 Des 2026) | Ruang lingkup, implementasi, dan exit criteria |
+| `Desain Figma Kensa.html` | 1.2.0 | Referensi visual dan komponen |
+| `web/README.md` | Terkini | Status implementasi prototipe front-end |
+
+Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
+
+## Legenda status
+
+| Simbol | Arti |
+|---|---|
+| ⬜ TODO | Belum dikerjakan |
+| 🔵 IN PROGRESS | Sedang dikerjakan |
+| 🟡 PARTIAL | Implementasi sebagian / prototipe |
+| 🟣 IN REVIEW | Menunggu pemeriksaan |
+| 🔴 BLOCKED | Terhambat dependensi atau keputusan |
+| ✅ DONE | Implementasi dan verifikasi selesai |
+| ⏸️ DEFERRED | Ditunda ke tahap berikutnya (P1/future) |
+
+---
+
+## Ringkasan status saat ini (24 Des 2026)
+
+| Modul | Status | Prioritas |
+|---|---|---|
+| Inisialisasi SvelteKit + TypeScript + Tailwind | ✅ DONE | P0 |
+| Design system dan CSS tokens | ✅ DONE | P0 |
+| Komponen UI reusable | ✅ DONE | P0 |
+| Scanner dan validasi file (prototipe) | 🟡 PARTIAL | P0 |
+| Tampilan seluruh layar P0 | ✅ DONE (prototipe UI) | P0 |
+| SHA-256 incremental nyata | ⬜ TODO | P0 |
+| Identifikasi format file nyata | ⬜ TODO | P0 |
+| Analysis state machine | 🟡 PARTIAL (simulasi) | P0 |
+| Risk assessment nyata | ⬜ TODO | P0 |
+| Privacy consent | 🟡 PARTIAL (UI saja) | P0 |
+| Backend API (`/api/v1/*`) | ⬜ TODO | P0 |
+| Simulation mode | 🟡 PARTIAL (fixture UI) | P0 |
+| Security report | 🟡 PARTIAL (fixture UI) | P0 |
+| Security testing | ⬜ TODO | P0 |
+| Unit/E2E testing | 🟡 PARTIAL | P0 |
+| Validasi performa | ⬜ TODO | P0 |
+| Validasi pengguna | ⬜ TODO | P0 |
+| Riwayat sesi | ⏸️ DEFERRED | P1 |
+| Pengaturan | ⏸️ DEFERRED | P1 |
+| APK Inspector | 🟡 PARTIAL (panel fixture opsional) | Future (DEC-08 B) |
+
+**Catatan:** Fondasi front-end fixture sudah tersedia dan terverifikasi
+(unit test 11/11, E2E 7/7 termasuk axe-core, build produksi lolos pada
+pengujian sebelumnya). Pekerjaan utama berikutnya adalah analisis lokal
+nyata, penilaian risiko, privasi, backend, dan validasi.
+
+Progress MVP dihitung dari acceptance criteria P0 yang terverifikasi,
+bukan dari jumlah layar yang selesai.
+
+---
+
+## Phase 01 — Project Foundation
+
+**Prioritas:** P0 · **Ukuran:** S · **Status:** ✅ DONE (25 Des 2026)
+
+### 1.1 Inisialisasi proyek
+
+- [x] Membuat direktori `web/`
+- [x] Menginisialisasi SvelteKit
+- [x] Mengonfigurasi TypeScript strict mode
+- [x] Mengintegrasikan Tailwind CSS
+- [x] Mengonfigurasi Vite
+- [x] Mengonfigurasi adapter-node
+- [x] Menyiapkan Vitest
+- [x] Menyiapkan Playwright
+- [x] Menyiapkan axe-core
+- [x] Membuat README proyek
+- [x] Menyiapkan ESLint dan Prettier (`npm run lint`, `npm run format`, `npm run format:check`)
+- [x] Membersihkan warning Svelte yang tersisa (`svelte-check` kini 0 error, 0 warning)
+- [x] Menyiapkan `.env.example` (`.env` di-ignore Git)
+- [x] Menyiapkan Git (repo di root proyek, branch `main`) dan strategi versioning (`v0.1.0-alpha`)
+- [x] Menetapkan versi Node.js yang didukung (`engines >=20.19.0`, `.nvmrc` = 22)
+- [x] Melakukan audit dependensi dan lisensi awal (`docs/dependency-audit.md`; 3 temuan npm audit via SvelteKit 2 menunggu upgrade mayor)
+
+### 1.2 Design system
+
+- [x] Design tokens (warna, radius, shadow)
+- [x] Tipografi dan skala teks
+- [x] Font lokal Inter (400/500/600/700) dan JetBrains Mono (400/600) — WOFF2, tanpa Google Fonts saat runtime
+- [x] Komponen `Button`, `Card`, `Pill`, `Toast`
+- [x] Komponen `RiskStatusCard` (ikon + teks, tidak pernah warna saja)
+- [x] Dialog dan navigasi dasar
+- [x] Responsive layout awal (mobile-first)
+- [x] Dukungan `prefers-reduced-motion`
+- [x] Memvalidasi konsistensi seluruh komponen terhadap desain (check + unit + E2E/axe + screenshot sesudah perubahan)
+- [x] Memperbaiki teks UI yang mengklaim kemampuan analisis yang belum tersedia (Scanner, File Terpilih, Progres, Error kini berlabel prototipe/pratinjau)
+
+**Kriteria selesai:** proyek dapat diinstal, diperiksa tipenya, diuji, dan
+dibangun secara konsisten tanpa error.
+
+---
+
+## Phase 02 — File Selection & Validation
+
+**Referensi:** FR-001, SCR-01, SCR-02 · **Prioritas:** P0 · **Ukuran:** S
+
+- [x] File picker
+- [x] Drag & drop
+- [x] Menampilkan nama file
+- [x] Menampilkan ukuran file
+- [x] Menampilkan tipe yang dideklarasikan browser
+- [x] Validasi file kosong (0 byte)
+- [x] Validasi ukuran maksimum 100 MB (100.000.000 byte)
+- [x] Validasi pemilihan beberapa file melalui picker/drag & drop
+- [ ] Menyimpan referensi objek `File` selama pemeriksaan berlangsung
+- [ ] Memisahkan pemilihan file pengguna dari pemilihan file fixture/data uji
+- [ ] Menghapus pemetaan hasil berdasarkan nama file (fixture hanya dari `/pratinjau` atau mode Simulation eksplisit)
+- [ ] Memastikan file tepat 100.000.000 byte diterima (TC-035)
+- [ ] Memastikan file 100.000.001 byte ditolak (TC-036)
+- [ ] Menangani pemilihan ulang file yang sama
+- [ ] Menangani nama file panjang dan karakter khusus
+- [ ] Memastikan nama/metadata dirender sebagai teks, bukan HTML aktif
+- [ ] Memverifikasi tidak ada file yang diunggah melalui inspeksi jaringan
+
+**Test case:** TC-001, TC-004, TC-005, TC-027, TC-030, TC-035, TC-036, TC-040
+
+**Kriteria selesai:** file asli dapat dipilih dan divalidasi tanpa menghasilkan
+laporan fixture yang keliru.
+
+---
+
+## Phase 03 — Local Analysis Engine
+
+**Referensi:** FR-003, FR-007, DEC-06, DEC-15 · **Prioritas:** P0 · **Ukuran:** M
+
+### 3.1 SHA-256 incremental
+
+- [ ] Mengevaluasi library hashing incremental (mis. hash-wasm, @noble/hashes)
+- [ ] Memeriksa lisensi, ukuran bundle, dan kompatibilitas library
+- [ ] Membuat Web Worker untuk analisis lokal
+- [ ] Membaca file secara bertahap (`file.stream()` / `file.slice()`), chunk awal 2 MiB
+- [ ] Menghitung SHA-256 secara incremental
+- [ ] Menghasilkan hash 64 karakter heksadesimal
+- [ ] Menghubungkan progres dengan jumlah byte terproses (0–100%)
+- [ ] Menampilkan SHA-256 aktual pada Detail File
+- [ ] Mengimplementasikan salin hash ke clipboard
+- [ ] Menyediakan opsi salin manual jika clipboard gagal (TC-043)
+- [ ] Memverifikasi hasil terhadap perkakas desktop independen
+
+### 3.2 Worker lifecycle
+
+- [ ] Membatasi satu pemeriksaan aktif
+- [ ] Mengimplementasikan pembatalan Worker (stop total)
+- [ ] Mengimplementasikan timeout analisis lokal 30 detik
+- [ ] Menangani kegagalan Worker dengan opsi coba lagi
+- [ ] Membersihkan referensi file setelah proses berakhir
+- [ ] Mengabaikan hasil pemeriksaan yang sudah dibatalkan
+- [ ] Memastikan UI tetap responsif selama pemeriksaan
+
+**Test case:** TC-006, TC-011, TC-020, TC-021, TC-027, TC-028, TC-033, TC-043, TC-044
+
+**Kriteria selesai:**
+
+- Konsistensi SHA-256 = 100%
+- Progres berasal dari pemrosesan byte nyata
+- Pembatalan di tengah hashing menghentikan proses
+- Isi file tetap di perangkat
+
+**Catatan:** estimasi waktu pekerjaan ditetapkan setelah spike hashing
+incremental selesai (MVP §19).
+
+---
+
+## Phase 04 — File Identification System
+
+**Referensi:** FR-002, MVP §7 · **Prioritas:** P0 · **Ukuran:** L
+
+### 4.1 Identifikasi format
+
+- [ ] JPEG/JPG
+- [ ] PNG
+- [ ] GIF
+- [ ] WEBP
+- [ ] PDF
+- [ ] ZIP
+- [ ] APK
+- [ ] DOCX
+- [ ] XLSX
+- [ ] PPTX
+- [ ] JAR
+- [ ] EPUB
+- [ ] EXE (MZ)
+- [ ] ELF
+- [ ] MP4
+- [ ] MP3
+
+### 4.2 Pemeriksaan kontainer ZIP
+
+- [ ] Menggunakan parser ZIP terbatas dengan batas sumber daya
+- [ ] Membedakan ZIP biasa dan turunannya berdasarkan entri penanda
+- [ ] Mengenali APK (termasuk configuration APK tanpa `classes.dex` — tidak otomatis dianggap rusak)
+- [ ] Mengenali DOCX/XLSX/PPTX/JAR/EPUB
+- [ ] Menangani kontainer rusak/terpotong dan struktur ambigu
+- [ ] Membatasi entri ZIP maks. 10.000
+- [ ] Membatasi central directory maks. 8 MiB
+- [ ] Memastikan file tidak pernah dieksekusi
+
+### 4.3 Extension analysis
+
+- [ ] Normalisasi huruf besar/kecil diabaikan
+- [ ] Normalisasi ekstensi ekuivalen (`jpg` = `jpeg`)
+- [ ] File tanpa ekstensi dinilai dari isi
+- [ ] Deteksi ketidaksesuaian format vs ekstensi
+- [ ] Deteksi ekstensi ganda menyesatkan (mis. `undangan.pdf.apk`) dengan penanda khusus
+- [ ] Membedakan mismatch informasional (non-eksekutabel) vs mencurigakan (eksekutabel/APK)
+- [ ] Format tak dikenal → `Unknown`, bukan error dan bukan label malware
+
+**Test case:** TC-001–003, TC-013, TC-015–017, TC-022, TC-027, TC-031, TC-038, TC-045
+
+**Kriteria selesai:** akurasi identifikasi format ≥ 95% pada corpus uji
+untuk file valid yang didukung.
+
+> Pembacaan metadata APK lanjutan (izin, package, sertifikat) berada di luar
+> MVP inti sesuai DEC-08 B. Panel APK Inspector saat ini adalah fixture
+> pratinjau terisolasi dan tidak boleh menjadi dependensi status inti.
+
+---
+
+## Phase 05 — Analysis State Management
+
+**Referensi:** FR-006, FR-007, FR-009, MVP §5 · **Prioritas:** P0 · **Ukuran:** M
+
+### 5.1 State machine
+
+- [ ] Mengganti progres berbasis timer dengan event dari Worker
+- [ ] Mendefinisikan state pemeriksaan secara terpusat (satu sumber kebenaran)
+- [ ] Memberi ID unik pada setiap pemeriksaan
+- [ ] Mengatur transisi antartahap sesuai Analysis State Machine MVP §5
+- [ ] Menangani pergantian file saat proses berjalan (hasil lama tidak tercampur)
+- [ ] Mengabaikan respons yang terlambat (late response)
+- [ ] Memisahkan state analisis nyata dari halaman pratinjau QA (`/pratinjau`)
+
+```text
+Scanner → File Selected → Validation
+  → Local Analysis (identification → extension check → SHA-256)
+  → Local Report
+      └─ (opsional, dengan consent) → Consent → Reputation Lookup
+          → Final Report / Partial Report
+```
+
+### 5.2 Pembatalan dan penghapusan hasil
+
+- [ ] Menghentikan Worker aktif
+- [ ] Membatalkan permintaan jaringan yang masih berlangsung
+- [ ] Menghapus referensi file
+- [ ] Menghapus hash dan laporan dari state aktif
+- [ ] Mengembalikan pengguna ke Scanner
+- [ ] Menyediakan tombol Hapus hasil pada seluruh laporan
+- [ ] Memastikan hasil pemeriksaan lama tidak muncul kembali
+
+### 5.3 Error handling
+
+- [ ] File tidak dapat dibaca
+- [ ] Format tidak dikenal
+- [ ] Struktur ambigu
+- [ ] Browser tidak kompatibel
+- [ ] Worker gagal dimuat/berjalan
+- [ ] Analisis timeout
+- [ ] Koneksi terputus setelah aset termuat (analisis lokal tetap jalan)
+- [ ] Reputasi tidak tersedia → laporan parsial
+- [ ] Percobaan ulang pemeriksaan
+
+**Test case:** TC-009, TC-011, TC-012, TC-021, TC-028, TC-029, TC-032, TC-033, TC-044
+
+**Kriteria selesai:** setiap proses aktif dapat dibatalkan/dihapus dengan
+state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
+
+---
+
+## Phase 06 — Risk Assessment System
+
+**Referensi:** FR-005, DEC-14, MVP §8 · **Prioritas:** P0 · **Ukuran:** M
+
+### 6.1 Risk matrix
+
+- [ ] Mengimplementasikan penilaian risiko di client
+- [ ] Menggabungkan temuan lokal dan fakta reputasi
+- [ ] Mengimplementasikan seluruh aturan matriks risiko MVP §8.3
+- [ ] Menerapkan prioritas: High Risk > Suspicious > Informational/Unknown
+- [ ] Menghitung cakupan vendor yang memberi hasil
+- [ ] Memeriksa usia laporan reputasi terhadap ambang
+- [ ] Menangani reputasi tidak tersedia (tidak pernah menghasilkan No Detection)
+- [ ] Memastikan temuan lokal Suspicious tidak dilemahkan reputasi bersih (TC-046)
+- [ ] Menyediakan minimal satu unit test untuk setiap baris matriks risiko
+
+### 6.2 Klasifikasi hasil
+
+| Status | Kondisi utama |
+|---|---|
+| High Risk | Bukti reputasi kuat sesuai matriks (mis. malicious ≥ 5) |
+| Suspicious | Indikasi mencurigakan dari format/ekstensi atau reputasi |
+| Informational | Mismatch non-eksekutabel / temuan format saja (TC-045) |
+| Unknown | Hash tak ditemukan, cakupan kurang, atau bukti belum cukup |
+| No Detection | 0 deteksi **dan** seluruh syarat cakupan DEC-14 terpenuhi |
+
+### 6.3 Ketentuan No Detection (DEC-14)
+
+- [ ] Malicious = 0
+- [ ] Suspicious = 0
+- [ ] Minimal 30 vendor memberi hasil (malicious+suspicious+undetected+harmless)
+- [ ] Usia laporan ≤ 30 hari
+- [ ] Format sesuai ekstensi / tanpa temuan lokal berisiko
+- [ ] Vendor unsupported/timeout/failure **tidak** dihitung sebagai hasil
+
+### 6.4 Analysis coverage
+
+- [ ] Menerapkan nilai `local_only` / `local_and_reputation` / `partial`
+- [ ] Menampilkan cakupan pada laporan (terpisah dari tingkat risiko)
+- [ ] Menampilkan tanggal analisis untuk data reputasi lama
+
+**Test case:** TC-007, TC-014, TC-019, TC-023, TC-025, TC-026, TC-041, TC-045–047
+
+**Kriteria selesai:** setiap kombinasi temuan lokal × reputasi menghasilkan
+status sesuai matriks, terbukti oleh unit test.
+
+---
+
+## Phase 07 — Privacy & Consent
+
+**Referensi:** FR-006, SEC-01–06 · **Prioritas:** P0 · **Ukuran:** M
+
+- [x] Tampilan dialog consent (native `<dialog>`, fokus awal, Escape)
+- [ ] Menampilkan nama provider tujuan yang sebenarnya ketika tersedia
+- [ ] Menampilkan SHA-256 file yang sedang diperiksa
+- [ ] Menjelaskan data yang dikirim (hanya SHA-256)
+- [ ] Menjelaskan data yang tetap lokal (isi file, nama file, metadata APK)
+- [ ] Menjelaskan risiko keterkaitan hash yang sudah dikenal provider
+- [ ] Menjelaskan akibat penolakan (laporan terbatas `local_only`)
+- [ ] Membatasi persetujuan untuk pemeriksaan yang sedang berjalan
+- [ ] Mengimplementasikan tindakan sesuai PRD:
+  - [ ] Lanjutkan pemeriksaan online
+  - [ ] Gunakan hasil lokal saja
+  - [ ] Batalkan
+- [ ] Mengembalikan fokus ke elemen pemicu setelah dialog ditutup
+- [ ] Memastikan penolakan tidak menghasilkan request apa pun
+- [ ] Memperbarui halaman Privasi (SCR-17) sesuai perilaku aktual
+- [ ] Memverifikasi perilaku melalui inspeksi jaringan (TC-018, TC-040)
+
+**Test case:** TC-010, TC-018, TC-024, TC-040, TC-042
+
+**Kriteria selesai:** tidak ada isi file yang terkirim dan tidak ada hash yang
+terkirim tanpa persetujuan eksplisit.
+
+---
+
+## Phase 08 — Backend API & Simulation
+
+**Referensi:** FR-004, MVP §9 dan §12 · **Prioritas:** P0 · **Ukuran:** M
+
+### 8.1 API contract
+
+- [ ] Mendefinisikan skema TypeScript bersama atau OpenAPI sederhana
+- [ ] Mendefinisikan request reputasi: `{ "sha256": "64 hex" }`
+- [ ] Mendefinisikan response: statistik vendor, deteksi per vendor,
+      kategori ancaman, `lastAnalysisAt`, sumber/provider
+- [ ] Mendefinisikan skema error (`code`, `message`, `retryAfterSeconds`)
+- [ ] Mendefinisikan kode rekomendasi awal (MVP §12.3)
+- [ ] Menambahkan validasi request dan response
+
+### 8.2 Endpoint SvelteKit
+
+| Method | Endpoint | Status |
+|---|---|---|
+| GET | `/api/v1/health` | ⬜ |
+| GET | `/api/v1/version` | ⬜ |
+| GET | `/api/v1/providers/status` | ⬜ |
+| POST | `/api/v1/reputation` | ⬜ |
+
+- [ ] Validasi SHA-256 (64 karakter heksadesimal) → HTTP 400 bila tidak valid
+- [ ] Rate limiting per IP **dan** batas global
+- [ ] Circuit breaker provider
+- [ ] Timeout API 20 detik
+- [ ] Cache reputasi nonaktif secara default (DEC-12), respons `no-store` sejauh didukung
+- [ ] Memastikan backend **tidak** memiliki endpoint upload file
+- [ ] Memetakan error: 400 validasi, 429 rate limit (+ retry-after), 502/503
+      provider tidak tersedia, 504 timeout, 500 internal → laporan parsial
+- [ ] Hash tidak ditemukan → respons 200 status Unknown (bukan error server)
+- [ ] Menyediakan status provider nonaktif yang jelas
+
+> Rate limit in-memory hanya sah untuk deployment localhost/satu instance.
+> Hosting publik multi-instance memerlukan keputusan tersendiri.
+
+### 8.3 Simulation mode
+
+- [x] Tampilan skenario simulasi dengan label `SIMULATION`
+- [ ] Membuat tabel fixture berdasarkan hash referensi yang dikenal
+- [ ] Memisahkan fixture pengujian dari kode production (`tests/fixtures/`)
+- [ ] Menjalankan lookup simulasi sepenuhnya di client (tanpa request jaringan berisi SHA-256)
+- [ ] Menghasilkan hasil deterministik untuk tiap skenario status
+- [ ] Hash di luar fixture → Unknown berlabel SIMULATION, tanpa statistik karangan (TC-041)
+- [ ] Setiap respons membawa `source: simulation` dan label tampil di ringkasan, detail, dan riwayat
+- [ ] Memperbaiki navigasi detail agar mempertahankan skenario & label simulasi
+- [ ] Memastikan mode Simulation tidak menampilkan dialog consent online
+- [ ] Memastikan tidak ada perpindahan diam-diam Live → Simulation (TC-034)
+- [ ] Menonaktifkan Simulation secara default pada production (SEC-16)
+- [ ] Membatasi halaman `/pratinjau` untuk lingkungan pengembangan/QA
+
+### 8.4 Live provider — bersyarat
+
+- [ ] Mendefinisikan antarmuka (adapter) provider
+- [ ] Mengevaluasi lisensi penggunaan (DEC-10) dan biaya/model distribusi (DEC-11)
+- [ ] Mendapatkan keputusan tertulis Product Owner
+- [ ] Mengimplementasikan adapter provider hanya bila lisensi mengizinkan
+- [ ] Mengaktifkan murni melalui konfigurasi server (`env`), API key hanya di server
+
+> Live tetap **nonaktif** untuk pengguna akhir sampai DEC-10 terpenuhi.
+> MVP dinyatakan dapat divalidasi dari langkah 1–7 dan 9 (MVP §19) tanpa
+> menunggu Live.
+
+**Test case:** TC-007, TC-008, TC-012, TC-014, TC-019, TC-034, TC-037, TC-041, TC-042
+
+---
+
+## Phase 09 — Security Report Integration
+
+**Referensi:** FR-005, FR-009 · **Prioritas:** P0 · **Ukuran:** M
+
+### 9.1 Integrasi laporan dengan data nyata
+
+- [x] Komponen status risiko (RiskStatusCard)
+- [x] Panel rekomendasi
+- [x] Tampilan detail file dan detail vendor (prototipe)
+- [x] Tampilan laporan parsial dan batasan analisis
+- [ ] Menghubungkan laporan dengan hasil analisis sebenarnya (bukan fixture)
+- [ ] Menampilkan nama dan ukuran file aktual
+- [ ] Menampilkan format teridentifikasi dan status identifikasi
+- [ ] Menampilkan SHA-256 aktual
+- [ ] Menampilkan sumber dan bukti untuk setiap temuan
+- [ ] Menampilkan cakupan analisis (`local_only`/`local_and_reputation`/`partial`)
+- [ ] Menampilkan statistik reputasi dan tanggal analisis bila tersedia
+- [ ] Menampilkan batasan analisis secara eksplisit
+- [ ] Menampilkan tombol Detail file / Detail deteksi pada hasil yang relevan
+- [ ] Menampilkan tombol Hapus hasil dan Periksa file lain pada seluruh laporan
+- [ ] Mempertahankan identitas laporan saat berpindah ke halaman detail
+- [ ] Memastikan tidak ada klaim jaminan keamanan mutlak ("100% aman")
+
+### 9.2 Kode rekomendasi
+
+- [ ] `verify_source` — Pastikan sumber file dapat dipercaya
+- [ ] `avoid_install` — Jangan instal aplikasi ini
+- [ ] `do_not_open` — Jangan buka file ini
+- [ ] `delete_file` — Hapus file dari perangkat
+- [ ] `check_extension` — Periksa ketidaksesuaian ekstensi file
+- [ ] `rescan_later` — Periksa ulang di lain waktu
+- [ ] `no_action_needed` — Tidak ada tindakan khusus, tetap berhati-hati
+
+Rekomendasi dari backend bersifat saran; rekomendasi lokal yang lebih ketat
+tidak boleh dilemahkan, dan hasil gabungan dideduplikasi oleh client.
+
+**Kriteria selesai:** seluruh layar laporan P0 (SCR-05–SCR-10, SCR-14,
+SCR-15) menampilkan data dari engine nyata dengan bukti dan rekomendasi.
+
+---
+
+## Phase 10 — Security, Performance & Accessibility
+
+**Referensi:** SEC-01–18, NFR-01–06 · **Prioritas:** P0 · **Ukuran:** L
+
+### 10.1 Security
+
+- [ ] Memvalidasi seluruh SEC-01 s.d. SEC-18
+- [ ] Menerapkan Content Security Policy (SEC-13)
+- [ ] Memastikan API key hanya di server, tidak ada di client bundle (SEC-03)
+- [ ] Memastikan log tidak mencatat nama file, isi file, atau hash (SEC-06)
+- [ ] Analytics nonaktif secara default
+- [ ] Membatasi koneksi eksternal ke domain yang diperlukan (SEC-17)
+- [ ] Memvalidasi seluruh respons API sebelum ditampilkan (SEC-12)
+- [ ] Menguji file rusak/header tidak valid dan batas memori 100 MB (SEC-11)
+- [ ] Memastikan metadata file dirender sebagai teks (SEC-14)
+- [ ] Menjalankan `npm audit`, audit lisensi, dan menyusun SBOM (SEC-15)
+- [ ] Menguji sampel standar aman EICAR (bukan malware aktif)
+- [ ] Memastikan tidak ada isu keamanan kritis terbuka
+
+### 10.2 Performance
+
+| ID | Pengujian | Target |
+|---|---|---:|
+| NFR-01 | Initial page load | ≤ 3 detik |
+| NFR-02 | Analisis lokal file 10 MB | ≤ 3 detik |
+| NFR-03 | Analisis lokal file 100 MB | ≤ 15 detik |
+| NFR-04 | Respons reputasi online (kondisi normal) | ≤ 10 detik |
+| NFR-05 | Timeout API | 20 detik |
+| NFR-06 | Ukuran file maksimum | 100 MB |
+
+- [ ] Mengukur pada perangkat acuan desktop (laptop pengembangan PO) dan mobile (Android kelas menengah bawah penguji) — DEC-15
+- [ ] Mencatat browser, perangkat, kondisi cache, dan jaringan pada setiap pengukuran
+- [ ] Mengukur penggunaan memori selama analisis 100 MB
+- [ ] Memastikan analisis lokal tetap berjalan setelah koneksi terputus bila aset sudah termuat (TC-009, DEC-09)
+
+### 10.3 Compatibility
+
+- [ ] Google Chrome
+- [ ] Mozilla Firefox
+- [ ] Microsoft Edge
+- [ ] Chrome Android
+- [ ] Browser berbasis Chromium lainnya
+
+Safari berada pada P1 setelah pengujian kompatibilitas Worker/Web Crypto.
+
+### 10.4 Accessibility
+
+Target: WCAG 2.2 AA, kriteria penerimaan per layar P0.
+
+- [x] Konfigurasi & pengujian awal axe-core (tidak ada critical/serious pada layar uji)
+- [x] Pengujian awal `prefers-reduced-motion` (spinner berhenti)
+- [x] Pengujian awal layout 320px (tanpa overflow horizontal)
+- [ ] Memvalidasi seluruh layar P0 terhadap WCAG 2.2 AA
+- [ ] Memvalidasi navigasi keyboard dan urutan fokus (TC-024)
+- [ ] Memvalidasi screen reader: label kontrol, pengumuman progres dan hasil
+- [ ] Memvalidasi kontras teks, status, dan batas kontrol interaktif
+- [ ] Memvalidasi ukuran target sentuh (≥ 44px pada mobile)
+- [ ] Memvalidasi layout pada 320 / 390 / 640 / 641 / 768 / 1024 / 1440 / 1920px
+- [ ] Memastikan status tidak pernah dibedakan oleh warna saja
+
+---
+
+## Phase 11 — Testing & Quality Assurance
+
+**Referensi:** MVP §17, PRD Bagian Test Cases · **Prioritas:** P0 · **Ukuran:** L
+
+### 11.1 Automated testing
+
+- [x] Konfigurasi Vitest (unit) dan Playwright + axe-core (E2E)
+- [x] 11 unit test prototipe lolos (format byte, validasi file, helper fixture)
+- [x] 7 E2E test prototipe lolos (alur, validasi, pratinjau semua layar, SIMULATION, APK opsional, axe, responsif 320px)
+- [ ] Unit test identifikasi format
+- [ ] Unit test hashing (konsistensi & referensi eksternal)
+- [ ] Unit test risk matrix (semua baris)
+- [ ] Unit test state machine & rekomendasi
+- [ ] Integration test Web Worker (progres, pembatalan, timeout)
+- [ ] Integration test API (validasi, error mapping, rate limit)
+- [ ] E2E test alur aktual end-to-end dengan file asli
+- [ ] Network privacy test (tidak ada isi file / hash tanpa izin)
+- [ ] Regression test untuk setiap perbaikan
+- [ ] Menjalankan suite otomatis pada setiap perubahan (CI/manual gate)
+
+### 11.2 Functional test cases (PRD)
+
+| Kelompok | Test case | Status |
+|---|---|---|
+| Dasar pemeriksaan file | TC-001–006 | ⬜ |
+| Reputasi, offline, consent | TC-007–012 | ⬜ |
+| Format dan simulasi | TC-013–019 | ⬜ |
+| Performa dan pembatalan | TC-020–022 | ⬜ |
+| Laporan dan aksesibilitas | TC-023–024 | ⬜ |
+| Cakupan vendor & ambang | TC-025–027 | ⬜ |
+| State, error, kompatibilitas | TC-028–034 | ⬜ |
+| Batas file dan validasi | TC-035–038 | ⬜ |
+| Session history | TC-039 | ⏸️ Berlaku bila FR-008 (P1) tersedia |
+| Privasi dan simulasi | TC-040–042 | ⬜ |
+| Clipboard dan clear results | TC-043–044 | ⬜ |
+| Risk assessment | TC-045–047 | ⬜ |
+
+**Target: TC-001 s.d. TC-038, TC-040, dan TC-041 s.d. TC-047 lulus (46 test case).**
+
+### 11.3 Test corpus
+
+Kumpulan sampel aman sesuai usulan MVP §17.2.
+
+| Kategori | Jumlah |
+|---|---:|
+| Gambar valid | 30 |
+| PDF | 10 |
+| APK (termasuk tanpa DEX) | 15 |
+| ZIP & turunannya (DOCX/XLSX/JAR) | 20 |
+| Executable (EXE/ELF) | 10 |
+| Multimedia | 10 |
+| Format tak dikenal | 10 |
+| Rusak/terpotong, ekstensi ganda, polyglot, batas 100 MB | 15 |
+| **Total** | **120** |
+
+- [ ] Menentukan ID unik untuk setiap sampel
+- [ ] Mencatat sumber sampel
+- [ ] Mencatat format referensi dan ukuran
+- [ ] Mencatat hash SHA-256 referensi
+- [ ] Mencatat hasil yang diharapkan per sampel
+- [ ] Menggunakan hanya sampel aman (EICAR untuk skenario deteksi; tanpa malware aktif)
+- [ ] Mendokumentasikan hasil aktual dan rumus metrik (dapat diulang)
+
+**Kriteria selesai:** corpus dan hasil pengukuran tercatat; akurasi
+identifikasi ≥ 95% dengan false positive/negative dilaporkan per kategori.
+
+---
+
+## Phase 12 — User Validation
+
+**Referensi:** MVP §17.4 dan §18 · **Prioritas:** P0 · **Ukuran:** M
+
+- [ ] Merekrut 5–10 peserta pengujian (catat bias bila hanya internal)
+- [ ] Menyiapkan skenario dan pertanyaan evaluasi sebelum pengujian
+- [ ] Menetapkan penilai pemahaman laporan
+- [ ] Menguji pemilihan file tanpa bantuan
+- [ ] Menguji pemahaman status, cakupan, dan rekomendasi
+- [ ] Menguji pemahaman perbedaan `Unknown` vs `No Detection`
+- [ ] Menguji kesadaran data apa yang dikirim ke server
+- [ ] Mencatat kendala penggunaan
+- [ ] Menghitung metrik keberhasilan (§18)
+- [ ] Menyusun daftar revisi desain untuk Phase 03 Figma
+
+### Target keberhasilan MVP
+
+| Metrik | Target |
+|---|---:|
+| Keberhasilan pemeriksaan file valid yang didukung | ≥ 95% |
+| Konsistensi hasil SHA-256 | 100% |
+| Akurasi identifikasi format pada corpus uji | ≥ 95% |
+| Penyelesaian alur oleh pengguna uji | ≥ 90% |
+| Pengguna memahami hasil laporan | ≥ 85% |
+| Pengiriman isi file tanpa izin | 0 |
+| Pengiriman hash tanpa izin | 0 |
+| Kebocoran API key | 0 |
+| Hasil simulasi tanpa label | 0 |
+| Critical bug saat rilis MVP | 0 |
+
+Definisi rumus mengikuti MVP §18 (`Akurasi identifikasi`,
+`Task completion`, `Pemahaman laporan`).
+
+---
+
+## Phase 13 — MVP Release Candidate
+
+**Target:** `v0.1.0-alpha` di localhost untuk penguji internal · **Ukuran:** S
+
+- [ ] Seluruh acceptance criteria P0 (FR-001–FR-007, FR-009) terpenuhi
+- [ ] Seluruh test case yang berlaku lulus (Phase 11.2)
+- [ ] Audit keamanan selesai tanpa isu kritis terbuka
+- [ ] Lisensi provider sah untuk penggunaan yang dimaksud sebelum Live diaktifkan
+- [ ] Privacy policy & terms selaras dengan perilaku UI dan cache
+- [ ] Monitoring hanya metrik agregat yang diizinkan (tanpa nama file/hash)
+- [ ] Prosedur rollback dan penonaktifan provider cepat tersedia
+- [ ] Validasi performa perangkat acuan selesai
+- [ ] Validasi pengguna selesai dan metrik tercatat
+- [ ] `npm run check`, unit test, dan E2E hijau
+- [ ] Build produksi berhasil dan berjalan di localhost
+- [ ] README diperbarui (cara menjalankan, env, batasan)
+- [ ] Changelog dibuat
+- [ ] Daftar kekurangan untuk Phase 03 (Figma) tercatat
+- [ ] Review akhir bersama Product Owner
+- [ ] Persetujuan Product Owner untuk rilis MVP
+
+---
+
+## Urutan pengerjaan (sprint berdasarkan dependensi)
+
+| Sprint | Pekerjaan | Hasil utama |
+|---|---|---|
+| 01 | Foundation & file selection | File pengguna siap diproses |
+| 02 | SHA-256 incremental & Web Worker | Hash aktual, progres, pembatalan |
+| 03 | File identification & parser ZIP | Identifikasi format aktual |
+| 04 | State management & risk assessment | Laporan lokal aktual |
+| 05 | Privacy consent, backend API & Simulation | Alur reputasi terkontrol |
+| 06 | Security report & integrasi UI | Seluruh alur P0 terhubung |
+| 07 | Security, performance, accessibility & QA | Bukti pengujian teknis |
+| 08 | User validation & release | MVP internal tervalidasi |
+
+Estimasi hari-orang ditetapkan pemilik produk setelah spike hashing
+incremental dan parser kontainer ZIP selesai — keduanya penentu risiko
+teknis terbesar (MVP §19). Ukuran S/M/L pada dokumen ini bersifat relatif,
+bukan janji tanggal.
+
+```mermaid
+flowchart TD
+    A[Project Foundation] --> B[File Selection]
+    B --> C[SHA-256 Worker]
+    B --> D[File Identification]
+    C --> E[Analysis State Management]
+    D --> E
+    E --> F[Risk Assessment]
+    E --> G[Privacy Consent]
+    G --> H[Backend API]
+    F --> I[Security Report]
+    H --> I
+    J[Simulation Fixtures] --> I
+    I --> K[Security & Performance]
+    K --> L[Quality Assurance]
+    L --> M[User Validation]
+    M --> N[MVP v0.1.0-alpha]
+```
+
+---
+
+## Backlog di luar MVP inti
+
+| Fitur | Prioritas | Referensi |
+|---|---|---|
+| Riwayat sesi | P1 | FR-008, SCR-12, TC-039 |
+| Pengaturan (mode, bahasa, simpan riwayat) | P1 | SCR-13 |
+| Bahasa Inggris | P1 | Lokalisasi (MVP §13.5) |
+| Safari | P1 | Kompatibilitas (MVP §13.2) |
+| APK Inspector (metadata/izin nyata) | Future | DEC-08 B |
+| PWA dan service worker | Future | DEC-09 |
+| Provider production | Bersyarat | DEC-10 |
+| Model distribusi & biaya | Perlu keputusan | DEC-11 |
+| Rust engine | Bersyarat | DEC-13 |
+| Integrasi Ryoku | Future | DEC-16 |
+| Aplikasi Android | Future | DEC-03 |
+| Database & autentikasi | Di luar MVP | DEC-07 |
+
+---
+
+## Definition of Done — MVP Kensa
+
+MVP dinyatakan selesai apabila seluruh item berikut terpenuhi, sesuai
+exit criteria PRD §23 dan MVP §20:
+
+- [ ] FR-001 — File Selection
+- [ ] FR-002 — File Identification
+- [ ] FR-003 — Incremental File Hashing
+- [ ] FR-004 — File Reputation (sesuai cakupan MVP)
+- [ ] FR-005 — Security Report
+- [ ] FR-006 — Privacy Consent
+- [ ] FR-007 — Analysis Cancellation
+- [ ] FR-009 — Clear Results
+- [ ] Test case berlaku lulus: TC-001–038, TC-040, TC-041–047
+- [ ] Corpus uji dan rumus metrik tercatat; hasil pengujian dapat diulang
+- [ ] Tidak ada isi file yang terkirim ke jaringan (TC-040)
+- [ ] Tidak ada hash yang terkirim tanpa persetujuan (TC-010, TC-018)
+- [ ] Tidak ada API key di client bundle
+- [ ] Analisis lokal berfungsi setelah aset termuat tanpa internet (TC-009)
+- [ ] Seluruh hasil simulasi berlabel `SIMULATION`; tidak ada jalur UI tanpa label
+- [ ] Website berjalan di `localhost` dan dapat diuji pengguna internal
+- [ ] Daftar kekurangan untuk Phase 03 (Figma) tercatat
+- [ ] Tidak ada isu keamanan kritis terbuka
+- [ ] Lisensi provider sah untuk penggunaan produk (sebelum Live)
+- [ ] Privacy policy & terms selaras dengan perilaku UI dan cache
+- [ ] Monitoring hanya metrik agregat yang diizinkan (tanpa nama file/hash)
+- [ ] Prosedur rollback dan penonaktifan provider cepat tersedia
+- [ ] Persetujuan pemilik produk
+
+---
+
+## Riwayat perubahan TODO
+
+| Tanggal | Perubahan |
+|---|---|
+| 2026-12-24 | TODO.md dibuat dari PRD/MVP 1.1.1 dan status implementasi prototipe front-end |
+| 2026-12-25 | Phase 01 selesai: ESLint/Prettier, 0 warning, `.env.example`, Git, Node `engines`/`.nvmrc`, audit dependensi & lisensi, teks UI prototipe |
