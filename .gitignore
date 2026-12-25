@@ -1,0 +1,23 @@
+# Dependensi & build
+node_modules/
+dist/
+coverage/
+/archive/
+/MVP.pdf
+/PRD.pdf
+web/build/
+web/.svelte-kit/
+web/test-results/
+web/playwright-report/
+
+# Environment & rahasia (contoh tetap boleh di-commit)
+.env
+.env.*
+!.env.example
+web/.env
+web/.env.*
+!web/.env.example
+
+# Lainnya
+.DS_Store
+*.log
