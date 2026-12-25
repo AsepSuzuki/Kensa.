@@ -1,7 +1,5 @@
 import type { Coverage, RiskStatus, Scenario, ScenarioId, StatusTone } from '$lib/types';
 
-export const MAX_FILE_SIZE_BYTES = 100_000_000; // 100 MB sesuai PRD/MVP
-
 const CERT_FINGERPRINT =
 	'3A:7F:19:C4:88:2B:E0:5D:61:A9:04:F7:3C:92:6E:B8:15:DA:47:90:2F:C3:6B:58:E1:0A:94:D6:73:BE:29:9C';
 

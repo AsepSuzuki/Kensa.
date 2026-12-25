@@ -1,5 +1,7 @@
-import { COVERAGE_LABEL, MAX_FILE_SIZE_BYTES } from '$lib/fixtures/scenarios';
+import { COVERAGE_LABEL } from '$lib/fixtures/scenarios';
 import type { Scenario, SelectedFile } from '$lib/types';
+
+export const MAX_FILE_SIZE_BYTES = 100_000_000; // 100 MB sesuai PRD/MVP
 
 export interface FileLike {
 	name: string;

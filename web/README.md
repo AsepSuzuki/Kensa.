@@ -1,13 +1,14 @@
-# Kensa Web — Prototipe Front-End (fixture)
+# Kensa Web — Front-End (Phase 02)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
-> **Penting:** ini adalah lapisan UI dengan data fixture/test saja.
-> Tidak ada engine analisis nyata (tidak ada SHA-256 sungguhan, identifikasi
-> format, atau pembacaan APK), tidak ada backend, dan tidak ada penyedia
-> reputasi yang dihubungi. Semua tombol yang pada produk nyata akan memanggil
-> engine/backend hanya menunjukkan keadaan UI pada prototipe ini.
+> **Penting:** Phase 02 sudah menerima file asli untuk dipilih dan divalidasi
+> di browser. Referensi `File` disimpan sementara di memori dan metadata
+> ditampilkan; isi file belum dianalisis. Tidak ada engine analisis nyata
+> (tidak ada SHA-256 sungguhan, identifikasi format, atau pembacaan APK),
+> tidak ada backend, dan tidak ada penyedia reputasi yang dihubungi. Progres
+> dan laporan yang tampil hanya simulasi fixture di `/pratinjau`.
 
 ## Menjalankan
 
@@ -24,7 +25,7 @@ npm run lint       # ESLint (flat config, Svelte + TypeScript)
 npm run format     # Prettier --write
 npm run format:check
 npm run audit:licenses  # perbarui ../docs/dependency-audit.md
-npm run test:unit  # Vitest (util format/validasi + fixture)
+npm run test:unit  # Vitest (format/validasi, controller state, fixture)
 npm run test:e2e   # Playwright + axe-core (Chromium)
 ```
 
@@ -36,10 +37,33 @@ PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
 
 ## Rute
 
-| Rute         | Isi                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------- |
-| `/`          | Alur utama: Scanner → File terpilih → Progres → Laporan (semua dari fixture/data uji) |
-| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0                              |
+| Rute         | Isi                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `/`          | Alur utama: Scanner → File terpilih untuk file asli (pilih & validasi lokal; analisis belum) |
+| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)                           |
+
+### Perilaku pemilihan file (Phase 02)
+
+- `/` memakai mode **Local** sebagai bawaan. File dipilih lewat file picker
+  atau drag & drop; daftar data uji hanya tampil di `/pratinjau`.
+- Setelah validasi berhasil, SCR-02 menampilkan nama, ukuran terbaca dan
+  jumlah byte tepat, ekstensi, tipe yang dideklarasikan browser, serta mode
+  Local. Fallback: `Tanpa ekstensi` dan `Tidak dideklarasikan browser`.
+- Referensi objek `File` asli disimpan di state controller selama pilihan
+  aktif, lalu dilepaskan saat ganti file, batal, pindah ke simulasi, atau
+  controller dihancurkan.
+- Validasi: tepat satu file, ukuran > 0 byte, dan maksimal 100.000.000 byte
+  (file tepat 100 MB diterima; 100.000.001 byte ditolak). Input tidak valid
+  menampilkan `role="alert"` dan tidak disimpan.
+- Nama file dirender sebagai teks (bukan HTML), termasuk nama panjang,
+  Unicode, spasi, banyak titik, dan tanpa ekstensi.
+- File pengguna tidak dipetakan ke skenario fixture berdasarkan nama. Fixture
+  hanya tersedia di `/pratinjau` atau Simulation eksplisit dengan label
+  `SIMULATION`.
+- Selama Phase 02 tidak ada file, metadata, atau hash yang dikirim ke jaringan
+  maupun disimpan di URL, localStorage, sessionStorage, atau IndexedDB.
+- Tombol **Mulai analisis lokal** untuk file asli dinonaktifkan dan menampilkan
+  pesan bahwa fitur analisis lokal belum tersedia sampai Phase 03.
 
 ### Mode pratinjau (`/pratinjau`)
 
@@ -81,8 +105,9 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
   sesuai keputusan implementasi: PRD/MVP v1.1.1 menempatkannya setelah MVP
   core (DEC-08 B) sedangkan HTML v1.2.0 menggambarnya dalam laporan.
 - Dialog consent native `<dialog>` (fokus awal, Escape, backdrop).
-- Validasi pemilihan file sesuai FR-001: satu file, maks. 100 MB
-  (100.000.000 byte), file 0 byte ditolak.
+- Validasi dan metadata file asli sesuai FR-001/Phase 02: satu file, maks.
+  100.000.000 byte, file 0 byte dan pilihan banyak file ditolak, metadata
+  aktual ditampilkan, nama dirender sebagai teks, dan tidak ada upload.
 - Layout mobile-first (320px teruji tanpa overflow horizontal), target
   sentuh ≥44px pada mobile, kontras batas kontrol interaktif ≥3:1,
   `prefers-reduced-motion` mematikan animasi (terverifikasi: spinner berhenti).
@@ -93,7 +118,8 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 ## Batasan / langkah berikut (belum dikerjakan)
 
 - Engine lokal nyata: hash SHA-256 bertahap (Web Worker), identifikasi
-  magic bytes, dan APK Inspector sungguhan (FR-002, FR-003, DEC-08).
+  magic bytes, dan APK Inspector sungguhan (FR-002, FR-003, DEC-08). Sampai
+  Phase 03 tersedia, analisis untuk file asli dinonaktifkan.
 - Backend + provider reputasi (FR-004; DEC-10, DEC-11, DEC-13, DEC-16).
 - Riwayat sesi (FR-008, P1) dan Pengaturan (P1).
 

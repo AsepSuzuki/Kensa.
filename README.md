@@ -3,10 +3,12 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: prototipe Phase 01.** Pemilih file memvalidasi nama dan ukuran.
-Progres, hash, temuan, dan reputasi yang tampil berasal dari data contoh.
-Jangan gunakan hasil prototipe untuk memutuskan apakah file aman dibuka.
-Prototipe tidak mengunggah file atau menghubungi penyedia reputasi.
+**Status: Phase 02 — File Selection & Validation.** Halaman utama `/` menerima
+satu file asli dari perangkat melalui picker atau drag & drop, memvalidasi ukuran
+1–100.000.000 byte, dan menampilkan metadata aktual tanpa mengunggah file.
+Referensi objek `File` disimpan sementara di memori. Analisis isi file belum
+tersedia; tombol "Mulai analisis lokal" untuk file asli masih nonaktif. Progres,
+laporan, dan data contoh hanya tersedia di `/pratinjau` sebagai fixture.
 
 ## Menjalankan di localhost
 

@@ -114,6 +114,18 @@ export interface SelectedFile {
 	declaredType: string;
 }
 
+export type FileSelection =
+	| {
+			source: 'local';
+			file: File;
+			metadata: SelectedFile;
+	  }
+	| {
+			source: 'fixture';
+			scenarioId: ScenarioId;
+			metadata: SelectedFile;
+	  };
+
 export type ModeBadgeState = 'local' | 'local-reputation' | 'simulation' | 'offline';
 
 export interface ToastState {

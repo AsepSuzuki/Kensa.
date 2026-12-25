@@ -1,7 +1,27 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-async function expectNoCriticalAxe(page: import('@playwright/test').Page) {
+let tempDir = '';
+
+test.beforeAll(() => {
+	tempDir = mkdtempSync(join(tmpdir(), 'kensa-e2e-'));
+});
+
+test.afterAll(() => {
+	if (tempDir) rmSync(tempDir, { recursive: true, force: true });
+});
+
+function createSizedFile(name: string, size: number): string {
+	const filePath = join(tempDir, name);
+	writeFileSync(filePath, '');
+	truncateSync(filePath, size);
+	return filePath;
+}
+
+async function expectNoCriticalAxe(page: Page) {
 	await expect(page).toHaveTitle(/Kensa/);
 	const results = await new AxeBuilder({ page }).analyze();
 	const serious = results.violations.filter(
@@ -10,10 +30,46 @@ async function expectNoCriticalAxe(page: import('@playwright/test').Page) {
 	expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
 }
 
-test('alur utama: pilih contoh APK -> terpilih -> progres -> laporan Mencurigakan', async ({
-	page
-}) => {
-	await page.goto('/');
+async function dropFiles(page: Page, files: { name: string; content: string; type?: string }[]) {
+	await expect(page.locator('.dropzone')).toBeVisible();
+	await page.evaluate((inputFiles) => {
+		const dt = new DataTransfer();
+		for (const file of inputFiles) {
+			dt.items.add(new File([file.content], file.name, { type: file.type ?? '' }));
+		}
+		const zone = document.querySelector('.dropzone');
+		if (!zone) throw new Error('dropzone tidak ditemukan');
+		zone.dispatchEvent(
+			new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+		zone.dispatchEvent(
+			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+		zone.dispatchEvent(
+			new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+	}, files);
+}
+
+async function assignPickerFiles(
+	page: Page,
+	files: { name: string; content: string; type?: string }[]
+) {
+	await expect(page.locator('input[type="file"]')).toBeAttached();
+	await page.evaluate((inputFiles) => {
+		const dt = new DataTransfer();
+		for (const file of inputFiles) {
+			dt.items.add(new File([file.content], file.name, { type: file.type ?? '' }));
+		}
+		const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+		if (!input) throw new Error('input file tidak ditemukan');
+		input.files = dt.files;
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	}, files);
+}
+
+test('alur utama QA: pilih contoh APK -> terpilih -> progres -> dibatalkan', async ({ page }) => {
+	await page.goto('/pratinjau?layar=scanner');
 	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
 	await page.getByRole('button', { name: /APK undangan · Mencurigakan/ }).click();
 	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
@@ -24,23 +80,292 @@ test('alur utama: pilih contoh APK -> terpilih -> progres -> laporan Mencurigaka
 	await expect(page.getByRole('heading', { name: 'Analisis dibatalkan' })).toBeVisible();
 });
 
-test('validasi: file kosong dan terlalu besar ditolak via picker', async ({ page }) => {
+test('halaman utama / memakai mode local dan tidak menampilkan data uji', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Area pemilihan file' })).toBeVisible();
+	await expect(page.getByText('Data uji prototipe')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /APK undangan/ })).toHaveCount(0);
+});
+
+test('picker: file asli menampilkan metadata aktual dan tombol analisis nonaktif', async ({
+	page
+}) => {
 	await page.goto('/');
 	const input = page.locator('input[type="file"]');
+	await input.setInputFiles({
+		name: 'laporan akhir.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('halo')
+	});
+
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.getByText('laporan akhir.pdf').first()).toBeVisible();
+	await expect(page.locator('.kv dd').nth(1)).toHaveText('4 byte (4 byte)');
+	await expect(page.locator('.kv dd').nth(2)).toHaveText('application/pdf');
+	await expect(page.locator('.kv dd').nth(3)).toHaveText('.pdf');
+	await expect(page.locator('.kv dd').nth(4)).toContainText('Local (bawaan)');
+	const analyze = page.getByRole('button', { name: 'Mulai analisis lokal' });
+	await expect(analyze).toBeDisabled();
+	await expect(
+		page.getByText('File berhasil dipilih. Fitur analisis lokal belum tersedia pada versi ini.')
+	).toBeVisible();
+	await expectNoCriticalAxe(page);
+});
+
+test('picker dapat dioperasikan dengan keyboard dan pilihan kosong tidak error', async ({
+	page
+}) => {
+	await page.goto('/');
+	const input = page.locator('input[type="file"]');
+	await input.setInputFiles([]);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+
+	const chooserPromise = page.waitForEvent('filechooser');
+	await page.getByRole('button', { name: 'Pilih file' }).focus();
+	await page.keyboard.press('Enter');
+	const chooser = await chooserPromise;
+	await chooser.setFiles({
+		name: 'keyboard.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('abc')
+	});
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.getByText('keyboard.txt').first()).toBeVisible();
+});
+
+test('validasi ukuran: 0 byte ditolak, tepat 100.000.000 diterima, 100.000.001 ditolak', async ({
+	page
+}) => {
+	await page.goto('/');
+	const input = page.locator('input[type="file"]');
+
 	await input.setInputFiles({
 		name: 'kosong.txt',
 		mimeType: 'text/plain',
 		buffer: Buffer.from([])
 	});
 	await expect(page.getByRole('alert')).toContainText('File kosong');
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+
+	const exactPath = createSizedFile('tepat-100mb.bin', 100_000_000);
+	await input.setInputFiles(exactPath);
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.locator('.kv dd').nth(1)).toContainText('100.000.000 byte');
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+
+	const overPath = createSizedFile('lebih-100mb.bin', 100_000_001);
+	await input.setInputFiles(overPath);
+	await expect(page.getByRole('alert')).toContainText('melebihi batas 100 MB');
+	await expect(page.getByText('100.000.000 byte')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toHaveCount(0);
+});
+
+test('validasi beberapa file ditolak lewat picker maupun drag & drop', async ({ page }) => {
+	await page.goto('/');
+	await assignPickerFiles(page, [
+		{ name: 'a.txt', content: 'a', type: 'text/plain' },
+		{ name: 'b.txt', content: 'b', type: 'text/plain' }
+	]);
+	await expect(page.getByRole('alert')).toContainText('Pilih satu file saja');
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toHaveCount(0);
+
+	await dropFiles(page, [
+		{ name: 'c.txt', content: 'c', type: 'text/plain' },
+		{ name: 'd.txt', content: 'd', type: 'text/plain' }
+	]);
+	await expect(page.getByRole('alert')).toContainText('Pilih satu file saja');
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toHaveCount(0);
+});
+
+test('drag & drop: indikator aktif lalu file diterima', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('.dropzone')).toBeVisible();
+	await page.evaluate(() => {
+		const dt = new DataTransfer();
+		dt.items.add(new File(['isi seret'], 'seret.txt', { type: 'text/plain' }));
+		(window as unknown as { __kensaDropDT?: DataTransfer }).__kensaDropDT = dt;
+		const zone = document.querySelector('.dropzone');
+		if (!zone) throw new Error('dropzone tidak ditemukan');
+		zone.dispatchEvent(
+			new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+	});
+	await expect(page.locator('.drop-title')).toHaveText('Lepaskan file di sini');
+	await expect(page.locator('.dropzone')).toHaveClass(/dragging/);
+
+	await page.evaluate(() => {
+		const dt = (window as unknown as { __kensaDropDT?: DataTransfer }).__kensaDropDT;
+		const zone = document.querySelector('.dropzone');
+		if (!dt || !zone) throw new Error('dropzone tidak ditemukan');
+		zone.dispatchEvent(
+			new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+		zone.dispatchEvent(
+			new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })
+		);
+	});
+
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.getByText('seret.txt').first()).toBeVisible();
+	await expect(page.locator('.kv dd').nth(1)).toHaveText('9 byte (9 byte)');
+	await expect(page.locator('.kv dd').nth(2)).toHaveText('text/plain');
+});
+
+test('memilih ulang file yang sama dan mengganti file lama', async ({ page }) => {
+	await page.goto('/');
+	const input = page.locator('input[type="file"]');
+	const fileA = {
+		name: 'file-a.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('file a')
+	};
+
+	await input.setInputFiles(fileA);
+	await expect(page.getByText('file-a.txt').first()).toBeVisible();
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+	await expect(input).toHaveValue('');
+
+	await input.setInputFiles(fileA);
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.getByText('file-a.txt').first()).toBeVisible();
+	await page.getByRole('button', { name: 'Ganti file' }).click();
 
 	await input.setInputFiles({
-		name: 'besar.bin',
-		mimeType: 'application/octet-stream',
-		buffer: Buffer.alloc(1024)
+		name: 'file-b.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('file b')
 	});
-	// buffer kecil diterima sebagai terpilih; uji batas lewat unit test.
 	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.getByText('file-b.txt').first()).toBeVisible();
+	await expect(page.getByText('file-a.txt')).toHaveCount(0);
+});
+
+test('nama file panjang, Unicode, tanpa ekstensi, dan markup tampil sebagai teks', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto('/');
+	const input = page.locator('input[type="file"]');
+	const names = [
+		'<b>contoh</b>.txt',
+		'写真.png',
+		'dokumen.revisi.final.pdf',
+		'laporan akhir semester.pdf',
+		'Laporan-Tahun-2026-' + 'X'.repeat(120) + '-Final.docx',
+		'README'
+	];
+
+	for (const name of names) {
+		await input.setInputFiles({ name, mimeType: '', buffer: Buffer.from('isi') });
+		await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+		await expect(page.locator('.selected .kv dd').first()).toHaveText(name);
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow, `overflow horizontal untuk ${name}`).toBeLessThanOrEqual(1);
+		if (name === '<b>contoh</b>.txt') {
+			await expect(page.locator('.selected b')).toHaveCount(0);
+		}
+		if (name === 'README') {
+			await expect(page.locator('.kv dd').nth(3)).toHaveText('Tanpa ekstensi');
+		}
+		await page.getByRole('button', { name: 'Ganti file' }).click();
+	}
+
+	await dropFiles(page, [{ name: 'sintetis:karakter?.txt', content: 'isi', type: 'text/plain' }]);
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.locator('.selected .kv dd').first()).toHaveText('sintetis:karakter?.txt');
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+
+	await dropFiles(page, [{ name: 'tanpa-tipe', content: 'isi', type: '' }]);
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await expect(page.locator('.kv dd').nth(2)).toHaveText('Tidak dideklarasikan browser');
+	await expect(page.locator('.kv dd').nth(3)).toHaveText('Tanpa ekstensi');
+});
+
+test('nama file yang sama dengan fixture tetap Local tanpa laporan palsu', async ({ page }) => {
+	await page.goto('/');
+	const input = page.locator('input[type="file"]');
+
+	for (const name of ['undangan-pernikahan.pdf.apk', 'invoice-pembayaran.scr']) {
+		await input.setInputFiles({
+			name,
+			mimeType: 'application/octet-stream',
+			buffer: Buffer.from('isi teks aman, bukan file fixture')
+		});
+		await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+		await expect(page.locator('.selected .kv dd').first()).toHaveText(name);
+		await expect(page.locator('.kv dd').nth(4)).toContainText('Local (bawaan)');
+		await expect(page.getByRole('button', { name: 'Mulai analisis lokal' })).toBeDisabled();
+		await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Ganti file' }).click();
+	}
+});
+
+test('privasi: pemilihan file tidak mengirim request atau menyimpan metadata', async ({ page }) => {
+	await page.goto('/');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'pemanasan.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('pemanasan aset')
+	});
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+
+	const marker = 'penanda-rahasia-9f3c';
+	const requests: string[] = [];
+	const consoleMessages: string[] = [];
+	page.on('request', (request) => {
+		requests.push(`${request.method()} ${request.url()} ${request.postData() ?? ''}`);
+	});
+	page.on('console', (message) => consoleMessages.push(message.text()));
+
+	const input = page.locator('input[type="file"]');
+	await input.setInputFiles({
+		name: `${marker}.txt`,
+		mimeType: 'text/plain',
+		buffer: Buffer.from(`token-${marker}`)
+	});
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+
+	await dropFiles(page, [
+		{ name: `drop-${marker}.txt`, content: `isi-${marker}`, type: 'text/plain' }
+	]);
+	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
+	await page.getByRole('button', { name: 'Ganti file' }).click();
+
+	await input.setInputFiles({
+		name: `kosong-${marker}.txt`,
+		mimeType: 'text/plain',
+		buffer: Buffer.from([])
+	});
+	await expect(page.getByRole('alert')).toContainText('File kosong');
+	await page.waitForTimeout(300);
+
+	expect(requests).toEqual([]);
+	expect(consoleMessages.filter((message) => message.includes(marker))).toEqual([]);
+	expect(page.url()).not.toContain(marker);
+
+	const storage = await page.evaluate(async () => {
+		const idb = indexedDB as IDBFactory & {
+			databases?: () => Promise<{ name?: string }[]>;
+		};
+		const databases = idb.databases ? await idb.databases() : [];
+		return {
+			local: Object.keys(localStorage),
+			session: Object.keys(sessionStorage),
+			indexedDB: databases.map((database) => database.name ?? '')
+		};
+	});
+	expect(storage).toEqual({ local: [], session: [], indexedDB: [] });
 });
 
 test('pratinjau: semua layar P0 dapat dibuka dan dialog consent fokus', async ({ page }) => {
