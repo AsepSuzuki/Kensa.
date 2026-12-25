@@ -5,6 +5,7 @@
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import { formatBytes } from '$lib/utils/format';
 	import type { Scenario } from '$lib/types';
+	import { stageLabels, type LocalAnalysisStage } from '$lib/analysis/types';
 
 	let {
 		fileName,
@@ -12,6 +13,8 @@
 		scenario,
 		progress,
 		phase,
+		stage,
+		inspectedContainer,
 		onCancel,
 		isLocal = false,
 		processedBytes = 0,
@@ -26,6 +29,8 @@
 		scenario: Scenario;
 		progress: number;
 		phase: 'idle' | 'running' | 'paused' | 'done' | 'error';
+		stage: LocalAnalysisStage;
+		inspectedContainer: boolean;
 		onCancel: () => void;
 		isLocal?: boolean;
 		processedBytes?: number;
@@ -44,7 +49,12 @@
 		'Menyusun laporan keamanan'
 	];
 
-	const localSteps = ['Mempersiapkan pemeriksaan', 'Menghitung SHA-256 secara bertahap'];
+	const localSteps = $derived(
+		Object.entries(stageLabels)
+			.filter(([key]) => key !== 'inspecting_container' || inspectedContainer)
+			.map(([, label]) => label)
+	);
+	const measured = $derived(!isLocal || stage === 'hashing');
 
 	const steps = $derived(isLocal ? localSteps : fixtureSteps);
 
@@ -52,7 +62,7 @@
 
 	const stepsDone = $derived.by(() => {
 		if (!isLocal) return [20, 36, 90, 96, 100].map((threshold) => clamped >= threshold);
-		return [0, 100].map((threshold) => (threshold === 0 ? true : clamped >= threshold));
+		return localSteps.map((_, i) => i < localSteps.indexOf(stageLabels[stage]) || phase === 'done');
 	});
 
 	const displayBytes = $derived(
@@ -63,7 +73,6 @@
 	const displayTotal = $derived(isLocal ? totalBytes : fileSize);
 
 	const activeIndex = $derived.by(() => {
-		if (isLocal && phase === 'running' && clamped < 100) return 1;
 		const index = stepsDone.findIndex((done) => !done);
 		return index === -1 ? steps.length - 1 : index;
 	});
@@ -72,8 +81,7 @@
 		if (phase === 'error') return 'Analisis lokal gagal';
 		if (phase === 'paused') return 'Dijeda sementara';
 		if (isLocal) {
-			if (clamped >= 100 || phase === 'done') return 'SHA-256 selesai dihitung';
-			return clamped === 0 ? localSteps[0] : localSteps[1];
+			return stageLabels[stage];
 		}
 		if (clamped >= 100) return 'Menyusun laporan selesai';
 		return steps[activeIndex];
@@ -130,12 +138,12 @@
 	{:else}
 		<Card>
 			<div class="progress-head">
-				<span class="progress-label">
+				<span class="progress-label" role="status">
 					{phase === 'paused' ? 'Dijeda untuk pratinjau' : currentLabel}
 				</span>
-				<span class="progress-meta mono">
-					{clamped}% · {formatBytes(displayBytes)} / {formatBytes(displayTotal)}
-				</span>
+				{#if measured}<span class="progress-meta mono">
+						{clamped}% · {formatBytes(displayBytes)} / {formatBytes(displayTotal)}
+					</span>{/if}
 			</div>
 			<div
 				class="progress"
@@ -143,8 +151,8 @@
 				aria-label="Kemajuan analisis"
 				aria-valuemin="0"
 				aria-valuemax="100"
-				aria-valuenow={clamped}
-				aria-valuetext={`${clamped} persen — ${currentLabel}`}
+				aria-valuenow={measured ? clamped : undefined}
+				aria-valuetext={measured ? `${clamped} persen — ${currentLabel}` : currentLabel}
 			>
 				<i style={`width: ${clamped}%`}></i>
 			</div>

@@ -476,9 +476,7 @@ test('analisis lokal: hash SHA-256 aktual, batasan jelas, salin tepat, dan hapus
 	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
 	await expect(
-		page.getByText(
-			'SHA-256 berhasil dihitung di perangkat ini. Identifikasi format dan penilaian risiko belum tersedia pada versi ini.'
-		)
+		page.getByText('Penilaian risiko lengkap dan pemeriksaan reputasi online belum tersedia.')
 	).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
@@ -544,7 +542,7 @@ test('membatalkan hashing di tengah jalan menghentikan proses tanpa hasil sebagi
 	await page.goto('/');
 	await page.locator('input[type="file"]').setInputFiles(path);
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('progressbar')).toBeVisible();
+	await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^[1-9]\d?$/);
 	await page.getByRole('button', { name: 'Batalkan analisis' }).click();
 	await expect(page.getByRole('heading', { name: 'Analisis dibatalkan' })).toBeVisible();
 	await page.getByRole('button', { name: 'Kembali ke Scanner', exact: true }).click();

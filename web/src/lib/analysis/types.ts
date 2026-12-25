@@ -1,3 +1,14 @@
+import type { ExtensionAnalysis, FileIdentification } from './identification/types';
+
+export const stageLabels = {
+	preparing: 'Mempersiapkan pemeriksaan',
+	identifying: 'Mengenali format file',
+	inspecting_container: 'Memeriksa struktur ZIP',
+	checking_extension: 'Memeriksa kesesuaian ekstensi',
+	hashing: 'Menghitung SHA-256 secara bertahap'
+};
+export type LocalAnalysisStage = keyof typeof stageLabels;
+
 export type LocalAnalysisErrorCode =
 	| 'unsupported'
 	| 'worker_start'
@@ -20,6 +31,8 @@ export interface LocalAnalysisProgress {
 }
 
 export interface LocalAnalysisResult {
+	identification: FileIdentification;
+	extensionAnalysis: ExtensionAnalysis;
 	sha256: string;
 	bytesProcessed: number;
 	totalBytes: number;
@@ -27,6 +40,7 @@ export interface LocalAnalysisResult {
 }
 
 export interface LocalAnalysisCallbacks {
+	onStage?: (stage: LocalAnalysisStage) => void;
 	onProgress?: (progress: LocalAnalysisProgress) => void;
 	onComplete?: (result: LocalAnalysisResult) => void;
 	onError?: (error: LocalAnalysisError) => void;
@@ -41,6 +55,7 @@ export interface HashWorkerStartRequest {
 export type HashWorkerRequest = HashWorkerStartRequest;
 
 export type HashWorkerResponse =
+	| { type: 'stage'; jobId: string; stage: LocalAnalysisStage }
 	| {
 			type: 'progress';
 			jobId: string;
@@ -50,6 +65,8 @@ export type HashWorkerResponse =
 	| {
 			type: 'complete';
 			jobId: string;
+			identification: FileIdentification;
+			extensionAnalysis: ExtensionAnalysis;
 			sha256: string;
 			bytesProcessed: number;
 			totalBytes: number;
@@ -58,5 +75,4 @@ export type HashWorkerResponse =
 			type: 'error';
 			jobId: string;
 			code: LocalAnalysisErrorCode;
-			message: string;
 	  };
