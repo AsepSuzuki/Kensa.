@@ -4,22 +4,24 @@
 	import FileRow from '$lib/components/ui/FileRow.svelte';
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import { formatBytes, formatBytesExact } from '$lib/utils/format';
-	import type { Scenario, SelectedFile } from '$lib/types';
+	import type { FileSelection, Scenario } from '$lib/types';
 
 	let {
-		file,
+		selection,
 		scenario,
 		onBack,
 		onAnalyze
 	}: {
-		file: SelectedFile | null;
+		selection: FileSelection | null;
 		scenario: Scenario;
 		onBack: () => void;
 		onAnalyze: () => void;
 	} = $props();
 
-	const displayFile = $derived.by<SelectedFile>(() => {
-		if (file) return file;
+	const isLocal = $derived(selection?.source === 'local');
+
+	const metadata = $derived.by(() => {
+		if (selection) return selection.metadata;
 		return {
 			name: scenario.file.name,
 			sizeBytes: scenario.file.sizeBytes,
@@ -27,21 +29,26 @@
 		};
 	});
 
-	const isFixtureFile = $derived(displayFile.name === scenario.file.name);
-
-	const code = $derived.by(() => {
-		if (isFixtureFile) return scenario.file.formatCode;
-		const parts = displayFile.name.split('.');
-		if (parts.length < 2 || !parts.at(-1)) return 'FILE';
-		return parts.at(-1)!.toUpperCase().slice(0, 4);
-	});
+	const isSimulation = $derived(!isLocal && scenario.simulation === true);
+	const declaredType = $derived(metadata.declaredType.trim() || 'Tidak dideklarasikan browser');
 
 	const extension = $derived.by(() => {
-		const index = displayFile.name.lastIndexOf('.');
-		return index > 0 ? displayFile.name.slice(index) : 'tanpa ekstensi';
+		const index = metadata.name.lastIndexOf('.');
+		if (index <= 0 || index === metadata.name.length - 1) return 'Tanpa ekstensi';
+		return metadata.name.slice(index);
 	});
 
-	const isSimulation = $derived(scenario.simulation === true);
+	const code = $derived.by(() => {
+		if (!isLocal) return scenario.file.formatCode;
+		if (extension === 'Tanpa ekstensi') return 'FILE';
+		return Array.from(extension.slice(1).toUpperCase()).slice(0, 4).join('');
+	});
+
+	const modeLabel = $derived.by(() => {
+		if (isLocal) return 'Local (bawaan) — belum ada data dikirim';
+		if (isSimulation) return 'Simulation — data fixture berlabel';
+		return 'Pratinjau QA — data fixture';
+	});
 </script>
 
 <div class="selected">
@@ -53,8 +60,8 @@
 	<Card>
 		<FileRow
 			{code}
-			name={displayFile.name}
-			meta={`${formatBytes(displayFile.sizeBytes)} · dipilih dari perangkat ini`}
+			name={metadata.name}
+			meta={`${formatBytes(metadata.sizeBytes)} · ${isLocal ? 'dipilih dari perangkat ini' : 'data uji pratinjau'}`}
 		/>
 		{#if isSimulation}
 			<div class="sim-row">
@@ -70,27 +77,40 @@
 		<h2 class="card-title">Informasi awal</h2>
 		<dl class="kv">
 			<dt>Nama file</dt>
-			<dd class="mono">{displayFile.name}</dd>
+			<dd class="mono">{metadata.name}</dd>
 			<dt>Ukuran</dt>
-			<dd>{formatBytes(displayFile.sizeBytes)} ({formatBytesExact(displayFile.sizeBytes)})</dd>
-			<dt>Tipe yang dideklarasikan</dt>
-			<dd>{displayFile.declaredType}</dd>
+			<dd>{formatBytes(metadata.sizeBytes)} ({formatBytesExact(metadata.sizeBytes)})</dd>
+			<dt>Tipe yang dideklarasikan browser</dt>
+			<dd>{declaredType}</dd>
 			<dt>Ekstensi</dt>
 			<dd class="mono">{extension}</dd>
 			<dt>Mode</dt>
-			<dd>Local (bawaan) — belum ada data dikirim</dd>
+			<dd>{modeLabel}</dd>
 		</dl>
 	</Card>
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onBack}>Ganti file</Button>
-		<Button variant="primary" onclick={onAnalyze}>Mulai analisis lokal</Button>
+		<Button
+			variant="primary"
+			onclick={onAnalyze}
+			disabled={isLocal}
+			aria-describedby={isLocal ? 'selected-local-note' : undefined}
+		>
+			Mulai analisis lokal
+		</Button>
 	</div>
-	<p class="type-small selected-note">
-		Pada prototipe ini langkah berikutnya masih berupa simulasi progres. Penghitungan SHA-256 nyata
-		dan pembacaan metadata APK sedang dikembangkan; keduanya nanti berjalan di perangkat ini dan
-		bisa dibatalkan kapan saja.
-	</p>
+	{#if isLocal}
+		<p id="selected-local-note" class="type-small selected-note" role="status">
+			File berhasil dipilih. Fitur analisis lokal belum tersedia pada versi ini.
+		</p>
+	{:else}
+		<p class="type-small selected-note">
+			Pada prototipe ini langkah berikutnya masih berupa simulasi progres. Penghitungan SHA-256
+			nyata dan pembacaan metadata APK sedang dikembangkan; keduanya nanti berjalan di perangkat ini
+			dan bisa dibatalkan kapan saja.
+		</p>
+	{/if}
 </div>
 
 <style>

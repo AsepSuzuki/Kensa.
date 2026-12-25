@@ -1,8 +1,15 @@
-import { DATA_UJI_IDS, SCENARIOS, SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
+import { DATA_UJI_IDS, SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
 import { isPreviewScreen } from '$lib/fixtures/preview';
 import { SvelteURL, SvelteURLSearchParams } from 'svelte/reactivity';
-import type { Screen, ScenarioId, SelectedFile, StatusTone, ToastState } from '$lib/types';
-import { validateFileSelection, type FileLike } from '$lib/utils/format';
+import type {
+	FileSelection,
+	Screen,
+	ScenarioId,
+	SelectedFile,
+	StatusTone,
+	ToastState
+} from '$lib/types';
+import { validateFileSelection } from '$lib/utils/format';
 
 const DEFAULT_SCENARIO: ScenarioId = 'suspicious';
 const DEFAULT_SIM_SCENARIO: ScenarioId = 'sim-eicar';
@@ -16,7 +23,7 @@ export class KensaController {
 	screen = $state<Screen>('scanner');
 	scenarioId = $state<ScenarioId>(DEFAULT_SCENARIO);
 	simScenarioId = $state<ScenarioId>(DEFAULT_SIM_SCENARIO);
-	selectedFile = $state<SelectedFile | null>(null);
+	selection = $state<FileSelection | null>(null);
 	errorMessage = $state('');
 	progress = $state(0);
 	progressPhase = $state<'idle' | 'running' | 'paused' | 'done'>('idle');
@@ -41,6 +48,10 @@ export class KensaController {
 
 	isSimulation = $derived(this.screen === 'simulation' || Boolean(this.scenario.simulation));
 
+	selectedFile = $derived<SelectedFile | null>(this.selection?.metadata ?? null);
+
+	isLocalSelection = $derived(this.selection?.source === 'local');
+
 	wideContent = $derived(
 		['report', 'consent', 'details', 'detection', 'error', 'partial', 'simulation'].includes(
 			this.screen
@@ -58,6 +69,7 @@ export class KensaController {
 	modeBadge = $derived.by(() => {
 		if (this.screen === 'error') return 'offline' as const;
 		if (this.screen === 'simulation' || this.scenario.simulation) return 'simulation' as const;
+		if (this.screen === 'selected' && this.selection?.source === 'local') return 'local' as const;
 		if (this.scenario.coverage === 'local_and_reputation' && this.screen !== 'partial') {
 			return 'local-reputation' as const;
 		}
@@ -87,7 +99,7 @@ export class KensaController {
 	goScanner() {
 		this.stopProgressTimer();
 		this.screen = 'scanner';
-		this.selectedFile = null;
+		this.selection = null;
 		this.errorMessage = '';
 		this.progress = 0;
 		this.progressPhase = 'idle';
@@ -98,37 +110,45 @@ export class KensaController {
 		this.screen = 'privacy';
 	}
 
-	selectScenarioForFile(file: { name: string }) {
-		const match = DATA_UJI_IDS.find((id) => SCENARIOS[id].file.name === file.name);
-		if (match) this.scenarioId = match;
-	}
-
-	acceptFiles(files: FileLike[]) {
+	acceptFiles(files: File[]) {
 		const result = validateFileSelection(files);
 		if (!result.ok) {
+			this.stopProgressTimer();
+			this.progress = 0;
+			this.progressPhase = 'idle';
 			this.errorMessage = result.message;
 			this.screen = 'scanner';
 			return;
 		}
 
+		this.stopProgressTimer();
 		this.errorMessage = '';
-		this.selectedFile = result.file;
-		this.selectScenarioForFile(result.file);
+		this.progress = 0;
+		this.progressPhase = 'idle';
+		this.selection = {
+			source: 'local',
+			file: files[0],
+			metadata: result.file
+		};
 		this.screen = 'selected';
 	}
 
-	selectSample(id: ScenarioId) {
+	selectFixture(id: ScenarioId) {
 		const scenario = getScenario(id);
-		if (!scenario || scenario.simulation) return;
+		if (!scenario || scenario.simulation || !this.preview) return;
 		this.stopProgressTimer();
 		this.scenarioId = id;
 		this.errorMessage = '';
 		this.progress = 0;
 		this.progressPhase = 'idle';
-		this.selectedFile = {
-			name: scenario.file.name,
-			sizeBytes: scenario.file.sizeBytes,
-			declaredType: scenario.file.formatName
+		this.selection = {
+			source: 'fixture',
+			scenarioId: id,
+			metadata: {
+				name: scenario.file.name,
+				sizeBytes: scenario.file.sizeBytes,
+				declaredType: scenario.file.formatName
+			}
 		};
 		this.screen = 'selected';
 	}
@@ -138,6 +158,12 @@ export class KensaController {
 	}
 
 	startAnalysis() {
+		if (this.selection?.source === 'local') return;
+		if (!this.preview && !this.selection) {
+			this.goScanner();
+			return;
+		}
+
 		this.stopProgressTimer();
 		const token = this.runToken;
 		this.errorMessage = '';
@@ -166,7 +192,7 @@ export class KensaController {
 		this.stopProgressTimer();
 		this.progress = 0;
 		this.progressPhase = 'idle';
-		this.selectedFile = null;
+		this.selection = null;
 		this.screen = 'cancelled';
 	}
 
@@ -240,6 +266,10 @@ export class KensaController {
 
 	openSimulation() {
 		this.stopProgressTimer();
+		this.selection = null;
+		this.errorMessage = '';
+		this.progress = 0;
+		this.progressPhase = 'idle';
 		this.simScenarioId = DEFAULT_SIM_SCENARIO;
 		this.screen = 'simulation';
 	}
@@ -247,6 +277,7 @@ export class KensaController {
 	// ---------- Pratinjau QA ----------
 	previewSetScreen(screen: Screen) {
 		this.stopProgressTimer();
+		this.selection = null;
 
 		if (screen === 'progress') {
 			this.preparePausedProgress();
@@ -272,6 +303,7 @@ export class KensaController {
 	}
 
 	previewSetScenario(id: ScenarioId) {
+		if (this.selection?.source === 'local') this.selection = null;
 		this.scenarioId = id;
 		if (this.screen === 'partial' || this.screen === 'simulation') {
 			this.screen = 'report';
@@ -304,6 +336,7 @@ export class KensaController {
 
 	applyPreviewQuery(search: string) {
 		const params = new SvelteURLSearchParams(search);
+		this.selection = null;
 		const kasus = params.get('kasus');
 		if (kasus && DATA_UJI_IDS.includes(kasus as ScenarioId)) {
 			this.scenarioId = kasus as ScenarioId;
@@ -383,6 +416,9 @@ export class KensaController {
 
 	destroy() {
 		this.stopProgressTimer();
+		this.selection = null;
+		this.progress = 0;
+		this.progressPhase = 'idle';
 		clearTimer(this.toastTimer);
 		this.toastTimer = null;
 	}

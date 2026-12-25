@@ -11,13 +11,15 @@
 		onFiles,
 		onClearError,
 		onSample,
-		onSimulation
+		onSimulation,
+		showFixtures = false
 	}: {
 		errorMessage: string;
 		onFiles: (files: File[]) => void;
 		onClearError: () => void;
 		onSample: (id: ScenarioId) => void;
 		onSimulation: () => void;
+		showFixtures?: boolean;
 	} = $props();
 
 	let fileInput: HTMLInputElement | undefined = $state();
@@ -74,8 +76,8 @@
 	<h1 class="type-page-title">Periksa file sebelum dibuka</h1>
 	<p class="type-subtitle scanner-sub">
 		Kensa dirancang mengenali format asli file dan menghitung SHA-256 sepenuhnya lokal di browser
-		ini — file tidak pernah diunggah. Pada prototipe ini pemeriksaan masih memakai data uji;
-		analisis file nyata belum tersedia.
+		ini — file tidak pernah diunggah. Tahap ini baru memilih dan memvalidasi file; analisis isi file
+		belum tersedia.
 	</p>
 
 	{#if errorMessage}
@@ -99,7 +101,7 @@
 	<div
 		class={['dropzone', { dragging }]}
 		role="group"
-		aria-label="Area unggah file"
+		aria-label="Area pemilihan file"
 		ondragenter={handleDragEnter}
 		ondragover={handleDragOver}
 		ondragleave={handleDragLeave}
@@ -132,28 +134,30 @@
 		</p>
 	</Card>
 
-	<Card flat class="samples">
-		<div class="samples-head">
-			<h2 class="samples-title">Data uji prototipe</h2>
-			<Pill tone="gray">Tanpa analisis nyata</Pill>
-		</div>
-		<p class="type-small">
-			Pilih file contoh di bawah untuk melihat keadaan laporan. Tidak ada file yang dibaca, di-hash,
-			atau dikirim.
-		</p>
-		<div class="sample-list">
-			{#each DATA_UJI_IDS as id (id)}
-				<Button variant="ghost" class="sample-btn" onclick={() => onSample(id)}>
-					<span class="sample-code mono">{SCENARIOS[id].file.formatCode}</span>
-					<span>{SAMPLE_LABELS[id]}</span>
+	{#if showFixtures}
+		<Card flat class="samples">
+			<div class="samples-head">
+				<h2 class="samples-title">Data uji prototipe</h2>
+				<Pill tone="gray">Tanpa analisis nyata</Pill>
+			</div>
+			<p class="type-small">
+				Pilih file contoh di bawah untuk melihat keadaan laporan. Tidak ada file yang dibaca,
+				di-hash, atau dikirim.
+			</p>
+			<div class="sample-list">
+				{#each DATA_UJI_IDS as id (id)}
+					<Button variant="ghost" class="sample-btn" onclick={() => onSample(id)}>
+						<span class="sample-code mono">{SCENARIOS[id].file.formatCode}</span>
+						<span>{SAMPLE_LABELS[id]}</span>
+					</Button>
+				{/each}
+				<Button variant="ghost" class="sample-btn" onclick={onSimulation}>
+					<span class="sample-code mono sim">SIM</span>
+					<span>Mode Simulation</span>
 				</Button>
-			{/each}
-			<Button variant="ghost" class="sample-btn" onclick={onSimulation}>
-				<span class="sample-code mono sim">SIM</span>
-				<span>Mode Simulation</span>
-			</Button>
-		</div>
-	</Card>
+			</div>
+		</Card>
+	{/if}
 </div>
 
 <style>

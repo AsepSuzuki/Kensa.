@@ -55,12 +55,13 @@
 			errorMessage={app.errorMessage}
 			onFiles={(files) => app.acceptFiles(files)}
 			onClearError={() => app.clearError()}
-			onSample={(id) => app.selectSample(id)}
+			onSample={(id) => app.selectFixture(id)}
 			onSimulation={() => app.openSimulation()}
+			showFixtures={app.preview}
 		/>
 	{:else if app.screen === 'selected'}
 		<SelectedScreen
-			file={app.selectedFile}
+			selection={app.selection}
 			scenario={app.scenario}
 			onBack={() => app.goScanner()}
 			onAnalyze={() => app.startAnalysis()}

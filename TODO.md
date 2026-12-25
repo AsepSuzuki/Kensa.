@@ -125,17 +125,19 @@ dibangun secara konsisten tanpa error.
 - [x] Validasi file kosong (0 byte)
 - [x] Validasi ukuran maksimum 100 MB (100.000.000 byte)
 - [x] Validasi pemilihan beberapa file melalui picker/drag & drop
-- [ ] Menyimpan referensi objek `File` selama pemeriksaan berlangsung
-- [ ] Memisahkan pemilihan file pengguna dari pemilihan file fixture/data uji
-- [ ] Menghapus pemetaan hasil berdasarkan nama file (fixture hanya dari `/pratinjau` atau mode Simulation eksplisit)
-- [ ] Memastikan file tepat 100.000.000 byte diterima (TC-035)
-- [ ] Memastikan file 100.000.001 byte ditolak (TC-036)
-- [ ] Menangani pemilihan ulang file yang sama
-- [ ] Menangani nama file panjang dan karakter khusus
-- [ ] Memastikan nama/metadata dirender sebagai teks, bukan HTML aktif
-- [ ] Memverifikasi tidak ada file yang diunggah melalui inspeksi jaringan
+- [x] Menyimpan referensi objek `File` selama pemeriksaan berlangsung
+- [x] Memisahkan pemilihan file pengguna dari pemilihan file fixture/data uji
+- [x] Menghapus pemetaan hasil berdasarkan nama file (fixture hanya dari `/pratinjau` atau mode Simulation eksplisit)
+- [x] Memastikan file tepat 100.000.000 byte diterima (TC-035)
+- [x] Memastikan file 100.000.001 byte ditolak (TC-036)
+- [x] Menangani pemilihan ulang file yang sama
+- [x] Menangani nama file panjang dan karakter khusus
+- [x] Memastikan nama/metadata dirender sebagai teks, bukan HTML aktif
+- [x] Memverifikasi tidak ada file yang diunggah melalui inspeksi jaringan
 
-**Test case:** TC-001, TC-004, TC-005, TC-027, TC-030, TC-035, TC-036, TC-040
+**Test case:** TC-004, TC-005, TC-030, TC-035, TC-036 terverifikasi untuk
+cakupan Phase 02; TC-001, TC-027, TC-040 terverifikasi sebagian (pemilihan dan
+metadata) dan kelanjutannya mengikuti fase engine/backend.
 
 **Kriteria selesai:** file asli dapat dipilih dan divalidasi tanpa menghasilkan
 laporan fixture yang keliru.
@@ -759,3 +761,4 @@ exit criteria PRD §23 dan MVP §20:
 | 2026-12-24 | TODO.md dibuat dari PRD/MVP 1.1.1 dan status implementasi prototipe front-end |
 | 2026-12-25 | Phase 01 selesai: ESLint/Prettier, 0 warning, `.env.example`, Git, Node `engines`/`.nvmrc`, audit dependensi & lisensi, teks UI prototipe |
 | 2026-12-25 | Integrasi GitHub: kode `web/`, panduan instalasi, dan workflow CI Node.js 22 untuk push serta PR ke `main`. |
+| 2026-12-25 | Phase 02 selesai: file asli via picker/drop, validasi & metadata aktual, referensi `File` di memori, pemisahan fixture hanya `/pratinjau`, nama sebagai teks, verifikasi privasi jaringan, unit/E2E lulus. |
