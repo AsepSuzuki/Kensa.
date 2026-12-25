@@ -1,0 +1,85 @@
+/* Kensa semantic design tokens — extracted from Desain Figma Kensa.html (v1.2.0 foundations) */
+:root {
+	color-scheme: light;
+
+	/* Permukaan dan garis */
+	--color-bg: #ffffff;
+	--color-soft: #f5f5fa;
+	--color-canvas: #e9e9ee;
+	--color-outline: #d6d6df;
+	--color-control: #868691; /* ≥3,15:1 pada latar putih/lembut/status — batas kontrol interaktif */
+	--color-control-hover: #47474f;
+
+	/* Teks */
+	--color-ink: #33333b;
+	--color-strong: #161616;
+	--color-variant: #47474f;
+	--color-muted: #707078;
+
+	/* Aksi */
+	--color-primary: #2f5d8a;
+	--color-primary-hover: #244a6e;
+	--color-primary-soft: #e8f0f7;
+	--color-focus: #1c4f77;
+
+	/* Status risiko */
+	--color-high: #a50e0e;
+	--color-high-bg: #fdecec;
+	--color-high-border: #f0b4b4;
+	--color-high-text: #5f0a0a;
+
+	--color-susp: #8a5a00;
+	--color-susp-bg: #fff3dc;
+	--color-susp-border: #e8c87a;
+	--color-susp-text: #5c4300;
+
+	--color-ok: #137333;
+	--color-ok-bg: #e6f4ea;
+	--color-ok-border: #a8dab5;
+	--color-ok-text: #0d3b1e;
+
+	--color-info: #2f5d8a;
+	--color-info-bg: #e8f0f7;
+	--color-info-border: #b9cfe4;
+	--color-info-text: #1e3a55;
+
+	--color-sim-bg: #161616;
+	--color-sim-text: #ffd166;
+
+	/* Tipografi */
+	--font-sans: 'Inter', Arial, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	/* Bentuk dan elevasi */
+	--radius-card: 24px;
+	--radius-control: 8px;
+	--radius-pill: 999px;
+	--shadow-card: 0 5px 30px 0 rgba(22, 22, 22, 0.1);
+	--shadow-dialog: 0 5px 30px 0 rgba(22, 22, 22, 0.18);
+	--color-scrim: rgba(22, 22, 22, 0.45);
+
+	/* Spasi dasar 4px; nilai khusus komponen dipertahankan dari acuan */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-10: 40px;
+	--space-12: 48px;
+	--space-16: 64px;
+
+	/* Tata letak */
+	--content-narrow: 760px;
+	--content-wide: 960px;
+	--appbar-height: 58px;
+
+	/* Gerak */
+	--motion-fast: 100ms;
+	--motion-base: 150ms;
+	--motion-medium: 200ms;
+	--motion-slow: 250ms;
+	--motion-max: 300ms;
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}

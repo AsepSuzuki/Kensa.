@@ -758,3 +758,4 @@ exit criteria PRD §23 dan MVP §20:
 |---|---|
 | 2026-12-24 | TODO.md dibuat dari PRD/MVP 1.1.1 dan status implementasi prototipe front-end |
 | 2026-12-25 | Phase 01 selesai: ESLint/Prettier, 0 warning, `.env.example`, Git, Node `engines`/`.nvmrc`, audit dependensi & lisensi, teks UI prototipe |
+| 2026-12-25 | Integrasi GitHub: kode `web/`, panduan instalasi, dan workflow CI Node.js 22 untuk push serta PR ke `main`. |

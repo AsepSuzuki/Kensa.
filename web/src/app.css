@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+@import './lib/styles/tokens.css';
+@import './lib/styles/typography.css';
+@import './lib/styles/base.css';
+@import './lib/styles/layout.css';
+@import './lib/styles/motion.css';
+@import './lib/styles/utilities.css';
+
+@theme {
+	--font-sans: 'Inter', Arial, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-surface: #ffffff;
+	--color-soft: #f5f5fa;
+	--color-ink: #33333b;
+	--color-strong: #161616;
+	--color-variant: #47474f;
+	--color-muted: #707078;
+	--color-outline: #d6d6df;
+	--color-control: #868691;
+	--color-primary: #2f5d8a;
+	--color-primary-hover: #244a6e;
+	--color-primary-soft: #e8f0f7;
+	--color-high: #a50e0e;
+	--color-high-bg: #fdecec;
+	--color-susp: #8a5a00;
+	--color-susp-bg: #fff3dc;
+	--color-ok: #137333;
+	--color-ok-bg: #e6f4ea;
+	--color-info: #2f5d8a;
+	--color-info-bg: #e8f0f7;
+	--color-sim-bg: #161616;
+	--color-sim-text: #ffd166;
+
+	--radius-card: 24px;
+	--radius-control: 8px;
+	--shadow-card: 0 5px 30px 0 rgba(22, 22, 22, 0.1);
+}
