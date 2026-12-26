@@ -475,9 +475,8 @@ test('analisis lokal: hash SHA-256 aktual, batasan jelas, salin tepat, dan hapus
 
 	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
-	await expect(
-		page.getByText('Penilaian risiko lengkap dan pemeriksaan reputasi online belum tersedia.')
-	).toBeVisible();
+	await expect(page.getByText(/Pemeriksaan reputasi online nyata\s+belum tersedia/)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Belum diketahui' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
 	await expectNoCriticalAxe(page);

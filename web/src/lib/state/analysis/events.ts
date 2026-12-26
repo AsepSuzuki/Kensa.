@@ -5,7 +5,8 @@ import type {
 	LocalAnalysisStage
 } from '$lib/analysis/types';
 import type { SelectedFile } from '$lib/types';
-import type { ReputationFailure, ReputationResult } from './reputation';
+import type { ReputationReport } from '$lib/analysis/risk/reputation';
+import type { ReputationFailure } from './reputation';
 
 /**
  * Semua kejadian yang dapat mengubah Analysis State Machine.
@@ -58,7 +59,7 @@ export type AnalysisEvent =
 			type: 'REPUTATION_SUCCEEDED';
 			analysisId: string;
 			requestId: string;
-			reputation: ReputationResult;
+			reputation: ReputationReport;
 	  }
 	| {
 			type: 'REPUTATION_FAILED';

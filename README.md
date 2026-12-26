@@ -3,16 +3,17 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: Phase 05 — Analysis State Management.** Pilih satu file berukuran
-1–100.000.000 byte di `/`. Kensa memeriksa format dari isi file, membandingkan
-ekstensinya, lalu menghitung SHA-256 secara bertahap di Web Worker. Seluruh
-alur pemeriksaan aktual dikelola satu state machine terpusat: file dapat
-dibatalkan, dihapus hasilnya, dicoba ulang setelah gagal, dan hasil lama tidak
-tercampur dengan pemeriksaan baru. Detail File menampilkan dasar identifikasi
-dan hash yang bisa disalin. Isi, metadata, dan hash tetap di perangkat.
-Penilaian risiko dan pemeriksaan reputasi online nyata belum tersedia;
-lifecycle consent/reputasi diuji dengan mock. Laporan risiko di `/pratinjau`
-menggunakan data contoh.
+**Status: Phase 06 — Risk Assessment System.** Pilih satu file berukuran
+1–100.000.000 byte di `/`. Kensa memeriksa format dan ekstensi file, lalu
+menghitung SHA-256 di Web Worker. Detail file menampilkan penilaian risiko,
+cakupan, bukti lokal, saran, dan hash yang bisa disalin. Pengguna bisa
+membatalkan pemeriksaan, mencoba ulang setelah gagal, atau menghapus hasil
+dari sesi. Isi, metadata, dan hash tetap di perangkat.
+
+Pemeriksaan reputasi online nyata belum tersedia. Pengujian dan `/pratinjau`
+memakai data sintetis untuk memeriksa aturan reputasi dan ambang DEC-14.
+Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
+**Tidak ada deteksi** memerlukan laporan terkini dengan cakupan memadai.
 
 ## Menjalankan di localhost
 
@@ -58,4 +59,6 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Performa Phase 04](docs/phase-04-benchmark.md)
 - [Arsitektur state management Phase 05](docs/phase-05-state-management.md)
 - [Hasil pengujian Phase 05](docs/phase-05-test-results.md)
+- [Matriks dan arsitektur penilaian risiko Phase 06](docs/phase-06-risk-assessment.md)
+- [Hasil pengujian Phase 06](docs/phase-06-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)

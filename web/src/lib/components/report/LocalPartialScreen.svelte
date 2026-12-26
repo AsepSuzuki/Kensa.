@@ -2,7 +2,8 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import HashField from '$lib/components/ui/HashField.svelte';
-	import Pill from '$lib/components/ui/Pill.svelte';
+	import RiskAssessmentSummary from '$lib/components/report/RiskAssessmentSummary.svelte';
+	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
 	import { formatLabels, statusLabels } from '$lib/analysis/identification/types';
 	import type { LocalAnalysisResult } from '$lib/analysis/types';
 	import type { ReputationFailure } from '$lib/state/analysis/reputation';
@@ -11,6 +12,7 @@
 	let {
 		metadata,
 		result,
+		assessment,
 		error,
 		onCopy,
 		onRetry,
@@ -20,6 +22,7 @@
 	}: {
 		metadata: SelectedFile;
 		result: LocalAnalysisResult;
+		assessment: RiskAssessment;
 		error: ReputationFailure;
 		onCopy: (text: string) => void | Promise<boolean>;
 		onRetry: () => void;
@@ -33,9 +36,9 @@
 	<h1 class="type-section-title">Laporan parsial</h1>
 	<p class="type-subtitle partial-sub">
 		<span class="mono file-name">{metadata.name}</span>
-		· cakupan:
-		<Pill tone="gray">partial</Pill>
 	</p>
+
+	<RiskAssessmentSummary {assessment} />
 
 	<Card flat>
 		<h2 class="card-title">Pemeriksaan reputasi online tidak selesai</h2>

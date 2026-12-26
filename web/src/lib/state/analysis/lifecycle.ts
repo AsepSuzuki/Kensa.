@@ -1,3 +1,4 @@
+import { readReputationReport, type ReputationReport } from '$lib/analysis/risk/reputation';
 import {
 	DEFAULT_REPUTATION_TIMEOUT_MS,
 	createReputationFailure,
@@ -9,7 +10,7 @@ import {
 } from './reputation';
 
 export interface ReputationCallbacks {
-	onSuccess(result: ReputationResult): void;
+	onSuccess(result: ReputationReport): void;
 	onFailure(failure: ReputationFailure): void;
 }
 
@@ -84,11 +85,14 @@ export class ReputationSession {
 				if (settled || this.active?.controller !== controller) return;
 				settled = true;
 				release();
-				if (!isReputationResult(result)) {
+				const report = isReputationResult(result)
+					? readReputationReport(result.provider, result.data)
+					: null;
+				if (!report) {
 					callbacks.onFailure(createReputationFailure('invalid_response'));
 					return;
 				}
-				callbacks.onSuccess(result);
+				callbacks.onSuccess(report);
 			},
 			(error: unknown) => {
 				if (settled || this.active?.controller !== controller) return;

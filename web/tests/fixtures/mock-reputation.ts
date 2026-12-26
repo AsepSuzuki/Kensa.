@@ -1,5 +1,9 @@
 import type { ReputationClient, ReputationResult } from '$lib/state/analysis/reputation';
 
+export function notFoundResponse(provider = 'mock'): ReputationResult {
+	return { provider, data: { status: 'unknown', source: 'simulation' } };
+}
+
 export interface PendingLookup {
 	sha256: string;
 	signal: AbortSignal;
@@ -20,7 +24,7 @@ export class MockReputationClient implements ReputationClient {
 		});
 	}
 
-	resolve(index = this.calls.length - 1, result: ReputationResult = { provider: 'mock' }): void {
+	resolve(index = this.calls.length - 1, result: ReputationResult = notFoundResponse()): void {
 		const call = this.calls[index];
 		if (!call) throw new Error('Lookup reputasi belum dipanggil.');
 		call.resolve(result);

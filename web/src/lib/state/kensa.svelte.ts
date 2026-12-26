@@ -11,6 +11,7 @@ import type {
 } from '$lib/types';
 import { LocalAnalysisService, localAnalysisErrorMessage } from '$lib/analysis/local-analysis';
 import { isSha256Hex } from '$lib/analysis/sha256';
+import { assessRisk } from '$lib/analysis/risk/assess-risk';
 import type {
 	LocalAnalysisError,
 	LocalAnalysisResult,
@@ -37,6 +38,7 @@ export interface KensaControllerOptions {
 	analysisService?: LocalAnalysisService;
 	reputationClient?: ReputationClient | null;
 	reputationTimeoutMs?: number;
+	now?: () => number;
 }
 
 export class KensaController {
@@ -59,6 +61,7 @@ export class KensaController {
 	private previewPhase = $state<ProgressPhase>('idle');
 	private previewStage = $state<LocalAnalysisStage>('preparing');
 	private previewInspectedContainer = $state(false);
+	private simulationDetails = $state(false);
 
 	private previewTimer: ReturnType<typeof setInterval> | null = null;
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -69,6 +72,7 @@ export class KensaController {
 	private readonly analysisService: LocalAnalysisService;
 	private readonly reputationClient: ReputationClient | null;
 	private readonly reputationTimeoutMs: number;
+	private readonly now: () => number;
 	private readonly reputationSession = new ReputationSession();
 
 	constructor(preview = false, options: KensaControllerOptions = {}) {
@@ -76,10 +80,13 @@ export class KensaController {
 		this.analysisService = options.analysisService ?? new LocalAnalysisService();
 		this.reputationClient = options.reputationClient ?? null;
 		this.reputationTimeoutMs = options.reputationTimeoutMs ?? DEFAULT_REPUTATION_TIMEOUT_MS;
+		this.now = options.now ?? Date.now;
 	}
 
 	scenario = $derived.by(() => {
-		if (this.screen === 'simulation') return getScenario(this.simScenarioId);
+		if (this.screen === 'simulation' || (this.screen === 'details' && this.simulationDetails)) {
+			return getScenario(this.simScenarioId);
+		}
 		if (this.screen === 'partial') return getScenario('partial');
 		return getScenario(this.scenarioId);
 	});
@@ -180,6 +187,25 @@ export class KensaController {
 				? this.analysisState.result
 				: null
 	);
+
+	riskAssessment = $derived.by(() => {
+		const state = this.analysisState;
+		if (!hasAnalysisResult(state)) return null;
+		switch (state.status) {
+			case 'completed':
+				return assessRisk(state.result, state.reputation, this.now());
+			case 'partial':
+				return assessRisk(state.result, { kind: 'failed' }, this.now());
+			case 'local_ready':
+				return assessRisk(
+					state.result,
+					{ kind: state.reputationDeclined ? 'declined' : 'not_requested' },
+					this.now()
+				);
+			default:
+				return assessRisk(state.result, { kind: 'not_requested' }, this.now());
+		}
+	});
 
 	localError = $derived<LocalAnalysisError | null>(
 		this.usePreviewProgress
@@ -306,6 +332,7 @@ export class KensaController {
 
 	private resetPreviewState(): void {
 		this.stopPreviewTimer();
+		this.simulationDetails = false;
 		this.fixtureSelection = null;
 		this.previewProgress = 0;
 		this.previewPhase = 'idle';
@@ -585,6 +612,7 @@ export class KensaController {
 
 	openDetails() {
 		this.stopPreviewTimer();
+		this.simulationDetails = this.screen === 'simulation';
 		this.screen = 'details';
 	}
 
@@ -646,7 +674,7 @@ export class KensaController {
 		if (state.status !== 'awaiting_consent') return;
 		if (!this.reputationClient) {
 			this.showToast('Pemeriksaan reputasi online belum tersedia.', 'error');
-			this.dispatch({ type: 'DECLINE_CONSENT' });
+			this.dispatch({ type: 'DISMISS_CONSENT' });
 			this.screen = 'details';
 			return;
 		}
@@ -736,6 +764,7 @@ export class KensaController {
 		if (this.analysisState.status === 'partial') {
 			this.cleanupActiveProcess();
 			this.dispatch({ type: 'RETRY_REPUTATION' });
+			this.screen = 'details';
 			return;
 		}
 		this.showToast(
@@ -753,7 +782,7 @@ export class KensaController {
 			if (hasAnalysisResult(this.analysisState)) this.screen = 'details';
 			return;
 		}
-		this.screen = 'report';
+		this.screen = this.scenario.simulation ? 'simulation' : 'report';
 	}
 
 	setApkPreview(value: boolean) {

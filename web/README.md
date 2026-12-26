@@ -1,18 +1,16 @@
-# Kensa Web — Front-End (Phase 05)
+# Kensa Web — Front-End (Phase 06)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
-> Di `/`, Kensa mengenali format file, memeriksa ekstensi, menghitung SHA-256
-> di perangkat pengguna, dan mengelola seluruh alur lewat state machine
-> terpusat dengan pembatalan, retry, serta Hapus hasil. Hasil ini tidak
-> menentukan apakah file aman. Pemeriksaan reputasi online dan laporan risiko
-> di `/pratinjau` masih berupa fixture/mock; tidak ada hash yang dikirim.
+> Di `/`, Kensa mengenali format file, memeriksa ekstensi, dan menghitung
+> SHA-256 di perangkat pengguna. Detail file menjelaskan tingkat risiko dari
+> temuan lokal, batas cakupan, dan tindakan yang disarankan. Skenario
+> reputasi di `/pratinjau` memakai data sintetis. Tidak ada hash yang dikirim.
 
 ## Menjalankan
 
-Persyaratan: Node.js ≥ 20.19 (`.nvmrc` merekomendasikan 22; pengembangan
-terakhir terverifikasi pada Node v26), npm ≥ 10.
+Persyaratan: Node.js ≥ 20.19 (`.nvmrc` dan CI memakai 22), npm ≥ 10.
 
 ```bash
 npm install
@@ -147,6 +145,22 @@ serta [benchmark](../docs/phase-04-benchmark.md).
 - Rincian arsitektur: [dokumentasi state management](../docs/phase-05-state-management.md)
   dan [hasil pengujian Phase 05](../docs/phase-05-test-results.md).
 
+### Penilaian risiko (Phase 06)
+
+- Detail file mengambil penilaian dari pemeriksaan aktif. APK yang memakai
+  ekstensi gambar menghasilkan **Mencurigakan**, JPEG berakhiran `.png`
+  menghasilkan **Informasi tambahan**, dan hasil lokal tanpa temuan
+  menghasilkan **Belum diketahui**.
+- Matriks di `src/lib/analysis/risk/` menghitung tingkat risiko, cakupan,
+  dan usia data secara terpisah. Deteksi positif tetap dihitung pada laporan
+  lama atau jika tanggal analisis tidak valid. **Tidak ada deteksi**
+  memerlukan laporan memadai dan terkini sesuai DEC-14.
+- Skenario Simulation di `/pratinjau` menjalankan matriks yang sama dengan
+  fakta sintetis. Pemeriksaan file pengguna tetap Mode Local dan tidak
+  menggunakan skenario tersebut.
+- Lihat [matriks dan arsitektur](../docs/phase-06-risk-assessment.md) serta
+  [hasil pengujian](../docs/phase-06-test-results.md).
+
 ### Mode pratinjau (`/pratinjau`)
 
 Parameter query (dapat juga diubah lewat bilah kontrol; terpilih otomatis
@@ -159,8 +173,8 @@ tersimpan di URL):
   `partial` (SCR-15), `empty` (keadaan kosong FR-009)
 - `?kasus=<kasus>` — `suspicious`, `high-risk`, `no-detection`, `unknown`,
   `informational`, `partial`
-- `?sim=<skenario>` — `sim-eicar`, `sim-apk`, `sim-pdf`, `sim-unknown`
-  (khusus `layar=simulation`)
+- `?sim=<skenario>` — `sim-eicar`, `sim-apk`, `sim-pdf`, `sim-stale`,
+  `sim-stale-positive`, `sim-unknown` (khusus `layar=simulation`)
 - `?apk=1` — tampilkan panel APK Inspector (pratinjau opsional)
 
 Contoh:
@@ -202,7 +216,7 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 ## Batasan / langkah berikut (belum dikerjakan)
 
 - Pemeriksaan izin atau sertifikat APK lanjutan.
-- Penilaian risiko lengkap (Phase 06), Privacy Consent final (Phase 07),
+- Privacy Consent final (Phase 07),
   backend + provider reputasi nyata (Phase 08, DEC-10), laporan keamanan
   lengkap (Phase 09), dan riwayat sesi (FR-004, FR-008, DEC-11, DEC-13,
   DEC-16).
@@ -216,7 +230,8 @@ src/
 ├── app.css / app.html
 ├── lib/
 │   ├── analysis/    constants, types, sha256 (hash-wasm), local-analysis (Worker lifecycle)
-│   │   └── identification/  pola byte, metadata ZIP, subtipe, ekstensi
+│   │   ├── identification/  pola byte, metadata ZIP, subtipe, ekstensi
+│   │   └── risk/           matriks klien, usia laporan dan fakta reputasi
 │   ├── components/  layout, ui, scanner, report, apk, privacy, screens, preview
 │   ├── fixtures/    scenarios.ts (data uji + simulasi), preview.ts
 │   ├── state/       kensa.svelte.ts (controller alur + pratinjau QA)

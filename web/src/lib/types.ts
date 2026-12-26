@@ -18,6 +18,8 @@ export type ScenarioId =
 	| 'sim-eicar'
 	| 'sim-apk'
 	| 'sim-pdf'
+	| 'sim-stale'
+	| 'sim-stale-positive'
 	| 'sim-unknown';
 
 export type Screen =

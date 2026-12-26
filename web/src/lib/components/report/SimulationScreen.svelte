@@ -6,14 +6,12 @@
 	import type { Scenario, ScenarioId } from '$lib/types';
 	import { scenarioFileSummary } from '$lib/utils/format';
 	import { SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
-	import RiskStatusCard from '$lib/components/report/RiskStatusCard.svelte';
-	import FindingsList from '$lib/components/ui/FindingsList.svelte';
-	import RecommendationPanel from '$lib/components/report/RecommendationPanel.svelte';
+	import RiskAssessmentSummary from '$lib/components/report/RiskAssessmentSummary.svelte';
+	import { assessPreviewRisk } from '$lib/fixtures/risk-preview';
 
 	let {
 		scenario,
 		simScenarioId,
-		statusIcon,
 		onChoose,
 		onDetails,
 		onNewFile,
@@ -21,7 +19,6 @@
 	}: {
 		scenario: Scenario;
 		simScenarioId: ScenarioId;
-		statusIcon: import('$lib/types').IconName;
 		onChoose: (id: ScenarioId) => void;
 		onDetails: () => void;
 		onNewFile: () => void;
@@ -29,6 +26,7 @@
 	} = $props();
 
 	const options = SIMULATION_IDS.map((id) => getScenario(id));
+	const assessment = $derived(assessPreviewRisk(scenario));
 </script>
 
 <div class="simulation">
@@ -48,13 +46,7 @@
 		</div>
 	</div>
 
-	<RiskStatusCard
-		tone={scenario.tone}
-		title={scenario.statusTitle}
-		description={scenario.statusDescription}
-		icon={statusIcon}
-		simulation
-	/>
+	<RiskAssessmentSummary {assessment} simulation />
 
 	<Card flat>
 		<h3>Skenario demo</h3>
@@ -78,17 +70,6 @@
 			karangan. Dialog consent online tidak ditampilkan pada mode ini.
 		</p>
 	</Card>
-
-	{#if scenario.findings.length}
-		<Card flat>
-			<h3>{scenario.findingsTitle ?? 'Sumber data'}</h3>
-			<FindingsList items={scenario.findings} />
-		</Card>
-	{/if}
-
-	{#if scenario.recommendation}
-		<RecommendationPanel text={scenario.recommendation} />
-	{/if}
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onDetails}>Detail file</Button>
