@@ -76,6 +76,16 @@ describe('MVP §8.3 — matriks risiko', () => {
 		expect(result).toMatchObject({ riskLevel: 'informational', localReasons: ['format_mismatch'] });
 	});
 
+	it.each([1, 2])('RM-005: %i suspicious mengungguli temuan format informasional', (suspicious) => {
+		const result = assessRisk(unexpectedJpeg, report({ suspicious }), NOW);
+		expect(result).toMatchObject({
+			riskLevel: 'suspicious',
+			localReasons: ['format_mismatch'],
+			reputationReasons: ['few_suspicious_reports'],
+			recommendations: ['check_extension', 'verify_source']
+		});
+	});
+
 	it.each([
 		[notFound, 'local_and_reputation'],
 		[{ kind: 'declined' }, 'local_only'],
@@ -181,7 +191,9 @@ describe('DEC-14 — syarat gabungan dan nilai batas', () => {
 			expect(assessRisk(local(), report({}, { lastAnalysisAt }), NOW)).toMatchObject({
 				riskLevel: 'unknown',
 				lastAnalysisAt: null,
-				freshness: 'unknown'
+				freshness: 'unknown',
+				reputationReasons: ['unknown_date'],
+				recommendations: ['rescan_later', 'verify_source']
 			});
 		}
 	);
@@ -195,6 +207,86 @@ describe('DEC-14 — syarat gabungan dan nilai batas', () => {
 			'unknown'
 		);
 	});
+});
+
+describe('deteksi positif dengan usia lama atau tidak diketahui', () => {
+	const staleDate = new Date(NOW - MAX_ANALYSIS_AGE_MS - 1).toISOString();
+
+	it.each([
+		[5, 0, false, 'high_risk', 'many_malicious'],
+		[2, 0, true, 'high_risk', 'consistent_malicious'],
+		[2, 0, false, 'suspicious', 'malicious_reports'],
+		[0, 3, false, 'suspicious', 'suspicious_reports'],
+		[0, 1, false, 'suspicious', 'few_suspicious_reports']
+	] as const)(
+		'%i malicious dan %i suspicious dengan cakupan kurang tetap dinilai saat laporan lama',
+		(malicious, suspicious, consistentThreatCategory, riskLevel, reason) => {
+			const reputation = report(
+				{ malicious, suspicious, undetected: 0 },
+				{ lastAnalysisAt: staleDate, consistentThreatCategory }
+			);
+			const result = assessRisk(local(), reputation, NOW);
+			expect(result).toMatchObject({
+				riskLevel,
+				coverage: 'local_and_reputation',
+				lastAnalysisAt: staleDate,
+				freshness: 'stale',
+				respondingVendors: malicious + suspicious,
+				reputationReasons: ['insufficient_vendors', 'stale', reason]
+			});
+			expect(result.recommendations).toEqual(
+				riskLevel === 'high_risk'
+					? ['do_not_open', 'rescan_later', 'verify_source']
+					: ['rescan_later', 'verify_source']
+			);
+		}
+	);
+
+	it('laporan lama berisiko tinggi mempertahankan bukti dan saran APK tersamar', () => {
+		const reputation = report(
+			{ malicious: 5 },
+			{
+				lastAnalysisAt: '2026-10-01T07:00:00+07:00',
+				reputationRecommendations: ['verify_source', 'rescan_later', 'no_action_needed']
+			}
+		);
+		expect(assessRisk(hiddenApk, reputation, NOW)).toMatchObject({
+			riskLevel: 'high_risk',
+			lastAnalysisAt: '2026-10-01T07:00:00+07:00',
+			freshness: 'stale',
+			localReasons: ['executable_mismatch'],
+			reputationReasons: ['stale', 'many_malicious'],
+			recommendations: [
+				'avoid_install',
+				'check_extension',
+				'do_not_open',
+				'rescan_later',
+				'verify_source'
+			]
+		});
+	});
+
+	it.each([
+		[undefined, { malicious: 5 }, 'high_risk', 'many_malicious'],
+		['tanggal salah', { malicious: 2 }, 'suspicious', 'malicious_reports'],
+		[new Date(NOW + 1).toISOString(), { suspicious: 1 }, 'suspicious', 'few_suspicious_reports']
+	] as const)(
+		'tanggal %s tidak menghapus deteksi positif',
+		(lastAnalysisAt, counts, riskLevel, reason) => {
+			const result = assessRisk(local(), report(counts, { lastAnalysisAt }), NOW);
+			expect(result).toMatchObject({
+				riskLevel,
+				freshness: 'unknown',
+				lastAnalysisAt: null,
+				reputationReasons: ['unknown_date', reason]
+			});
+			expect(result.recommendations).toEqual(
+				riskLevel === 'high_risk'
+					? ['do_not_open', 'rescan_later', 'verify_source']
+					: ['rescan_later', 'verify_source']
+			);
+		}
+	);
 });
 
 describe('validasi fakta reputasi', () => {
@@ -214,7 +306,6 @@ describe('validasi fakta reputasi', () => {
 
 	it('membedakan hash tak ditemukan dari payload yang hilang atau rusak', () => {
 		expect(readReputationReport('Mock', undefined)).toBeNull();
-		expect(readReputationReport('Mock', { ...valid, lastAnalysisAt: 42 })).toBeNull();
 		expect(readReputationReport('Mock', { ...valid, detections: [{}] })).toBeNull();
 		expect(
 			readReputationReport('Mock', { ...valid, reputationRecommendations: ['file_is_safe'] })
@@ -222,13 +313,48 @@ describe('validasi fakta reputasi', () => {
 		expect(readReputationReport('Mock', { source: 'simulation', status: 'unknown' })).toEqual(
 			notFound
 		);
-		expect(
-			readReputationReport('Mock', {
-				...valid,
-				source: 'live',
-				consistentThreatCategory: true
-			})
-		).toMatchObject({ consistentThreatCategory: false });
+	});
+
+	it.each([
+		[2, {}, 'suspicious', 'malicious_reports'],
+		[2, { consistentThreatCategory: false }, 'suspicious', 'malicious_reports'],
+		[2, { threatCategory: 'contoh' }, 'suspicious', 'malicious_reports'],
+		[
+			2,
+			{
+				detections: [
+					{ vendor: 'A', result: 'Contoh.Kategori.A', category: 'malicious' },
+					{ vendor: 'B', result: 'Contoh.Kategori.B', category: 'malicious' }
+				]
+			},
+			'suspicious',
+			'malicious_reports'
+		],
+		[1, { consistentThreatCategory: true }, 'suspicious', 'malicious_reports'],
+		[2, { consistentThreatCategory: true }, 'high_risk', 'consistent_malicious'],
+		[5, {}, 'high_risk', 'many_malicious']
+	] as const)('RM-002: %i malicious, bukti %j', (malicious, extra, riskLevel, reason) => {
+		const reputation = readReputationReport('Mock', {
+			...report({ malicious }),
+			status: 'completed',
+			...extra
+		});
+		expect(reputation).not.toBeNull();
+		if (!reputation) throw new Error('Fakta reputasi seharusnya valid.');
+		const result = assessRisk(local(), reputation, NOW);
+		expect(result.riskLevel).toBe(riskLevel);
+		expect(result.reputationReasons).toEqual([reason]);
+	});
+
+	it('RM-002 tidak menerima bukti konsistensi dari sumber Live', () => {
+		const live = report({ malicious: 2 }, { source: 'live', consistentThreatCategory: true });
+		expect(readReputationReport('Mock', { ...live, status: 'completed' })).toMatchObject({
+			consistentThreatCategory: false
+		});
+		expect(assessRisk(local(), live, NOW)).toMatchObject({
+			riskLevel: 'suspicious',
+			reputationReasons: ['malicious_reports']
+		});
 	});
 
 	it('TC-019: masukan dan waktu tetap menghasilkan penilaian identik tiga kali', () => {

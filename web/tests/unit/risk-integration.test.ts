@@ -68,7 +68,10 @@ it('TC-019/046: tiga pemeriksaan mock menghasilkan penilaian identik; nama lain 
 	controller.destroy();
 });
 
-it('penolakan, data rusak, retry, dan respons lama menjaga hasil lokal yang aktif', async () => {
+it.each([
+	['payload hilang', undefined],
+	['statistik rusak', { ...report({ malicious: -1 }), status: 'completed' }]
+])('penolakan, %s, retry, dan respons lama menjaga hasil lokal yang aktif', async (_name, data) => {
 	const { controller, analyze, lookup, client } = setup();
 	analyze('undangan.jpg');
 	controller.requestReputation();
@@ -76,7 +79,7 @@ it('penolakan, data rusak, retry, dan respons lama menjaga hasil lokal yang akti
 	expect(client.calls).toHaveLength(0);
 	expect(controller.riskAssessment?.reputationReasons).toEqual(['declined']);
 	lookup();
-	client.resolve(0, { provider: 'Mock' });
+	client.resolve(0, { provider: 'Mock', data });
 	await Promise.resolve();
 	expect(controller.analysisState).toMatchObject({
 		status: 'partial',
@@ -104,6 +107,34 @@ it('penolakan, data rusak, retry, dan respons lama menjaga hasil lokal yang akti
 	expect(controller.analysisState.status).toBe('cancelled');
 	controller.destroy();
 });
+
+it.each([
+	[5, 'high_risk', ['unknown_date', 'many_malicious']],
+	[0, 'unknown', ['unknown_date']]
+] as const)(
+	'tanggal nonteks tidak menghapus statistik valid (%i malicious)',
+	async (malicious, riskLevel, reputationReasons) => {
+		const { controller, analyze, lookup, client } = setup();
+		analyze('undangan.apk');
+		lookup();
+		client.resolve(0, {
+			provider: 'Mock',
+			data: { ...report({ malicious }), status: 'completed', lastAnalysisAt: 42 }
+		});
+		await Promise.resolve();
+		expect(controller.analysisState.status).toBe('completed');
+		expect(controller.riskAssessment).toMatchObject({
+			riskLevel,
+			coverage: 'local_and_reputation',
+			reputationReasons,
+			freshness: 'unknown',
+			lastAnalysisAt: null,
+			reputation: { statistics: { malicious } }
+		});
+		expect(controller.riskAssessment?.recommendations).toContain('rescan_later');
+		controller.destroy();
+	}
+);
 
 it('TC-007/041: hash di luar fixture mock selesai sebagai Unknown tanpa statistik', async () => {
 	const { controller, analyze, lookup, client } = setup();

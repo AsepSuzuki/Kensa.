@@ -75,6 +75,16 @@ test('TC-014/023/041/042: ringkasan QA dihitung dari fakta sintetis, tanpa reque
 	await expect(assessment.locator('time')).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
 	await expect(assessment.getByText(/Usia laporan melebihi 30 hari/)).toBeVisible();
 
+	await page.getByRole('button', { name: 'PDF dengan deteksi pada laporan lama' }).click();
+	await expect(
+		assessment.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })
+	).toBeVisible();
+	await expect(assessment.getByText('5 malicious, 0 suspicious')).toBeVisible();
+	await expect(assessment.locator('time')).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
+	await expect(assessment.getByText(/Usia laporan melebihi 30 hari/)).toBeVisible();
+	await expect(assessment.getByText(/Periksa ulang di lain waktu/)).toBeVisible();
+	await expect(assessment.getByText(/Pastikan sumber file dapat dipercaya/)).toBeVisible();
+
 	await page.getByRole('button', { name: /Hash asing/ }).click();
 	await expect(
 		assessment.getByRole('heading', { name: /Belum diketahui.*SIMULATION/ })
