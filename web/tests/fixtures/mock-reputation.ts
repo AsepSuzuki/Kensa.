@@ -1,0 +1,34 @@
+import type { ReputationClient, ReputationResult } from '$lib/state/analysis/reputation';
+
+export interface PendingLookup {
+	sha256: string;
+	signal: AbortSignal;
+	resolve: (result: ReputationResult) => void;
+	reject: (reason?: unknown) => void;
+}
+
+/**
+ * Client reputasi untuk pengujian lifecycle. Tidak ada jaringan yang disentuh
+ * dan setiap respons diselesaikan secara manual oleh test.
+ */
+export class MockReputationClient implements ReputationClient {
+	readonly calls: PendingLookup[] = [];
+
+	lookup(sha256: string, signal: AbortSignal): Promise<ReputationResult> {
+		return new Promise<ReputationResult>((resolve, reject) => {
+			this.calls.push({ sha256, signal, resolve, reject });
+		});
+	}
+
+	resolve(index = this.calls.length - 1, result: ReputationResult = { provider: 'mock' }): void {
+		const call = this.calls[index];
+		if (!call) throw new Error('Lookup reputasi belum dipanggil.');
+		call.resolve(result);
+	}
+
+	reject(index = this.calls.length - 1, reason: unknown = { code: 'provider' }): void {
+		const call = this.calls[index];
+		if (!call) throw new Error('Lookup reputasi belum dipanggil.');
+		call.reject(reason);
+	}
+}
