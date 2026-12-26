@@ -257,13 +257,13 @@ Performa pada ponsel Android acuan belum terverifikasi.
 
 ### 5.1 State machine
 
-- [ ] Mengganti progres berbasis timer dengan event dari Worker
-- [ ] Mendefinisikan state pemeriksaan secara terpusat (satu sumber kebenaran)
-- [ ] Memberi ID unik pada setiap pemeriksaan
-- [ ] Mengatur transisi antartahap sesuai Analysis State Machine MVP §5
-- [ ] Menangani pergantian file saat proses berjalan (hasil lama tidak tercampur)
-- [ ] Mengabaikan respons yang terlambat (late response)
-- [ ] Memisahkan state analisis nyata dari halaman pratinjau QA (`/pratinjau`)
+- [x] Mengganti progres berbasis timer dengan event dari Worker
+- [x] Mendefinisikan state pemeriksaan secara terpusat (satu sumber kebenaran)
+- [x] Memberi ID unik pada setiap pemeriksaan
+- [x] Mengatur transisi antartahap sesuai Analysis State Machine MVP §5
+- [x] Menangani pergantian file saat proses berjalan (hasil lama tidak tercampur)
+- [x] Mengabaikan respons yang terlambat (late response)
+- [x] Memisahkan state analisis nyata dari halaman pratinjau QA (`/pratinjau`)
 
 ```text
 Scanner → File Selected → Validation
@@ -275,30 +275,33 @@ Scanner → File Selected → Validation
 
 ### 5.2 Pembatalan dan penghapusan hasil
 
-- [ ] Menghentikan Worker aktif
-- [ ] Membatalkan permintaan jaringan yang masih berlangsung
-- [ ] Menghapus referensi file
-- [ ] Menghapus hash dan laporan dari state aktif
-- [ ] Mengembalikan pengguna ke Scanner
-- [ ] Menyediakan tombol Hapus hasil pada seluruh laporan
-- [ ] Memastikan hasil pemeriksaan lama tidak muncul kembali
+- [x] Menghentikan Worker aktif
+- [x] Membatalkan permintaan jaringan yang masih berlangsung
+- [x] Menghapus referensi file
+- [x] Menghapus hash dan laporan dari state aktif
+- [x] Mengembalikan pengguna ke Scanner
+- [x] Menyediakan tombol Hapus hasil pada seluruh laporan
+- [x] Memastikan hasil pemeriksaan lama tidak muncul kembali
 
 ### 5.3 Error handling
 
-- [ ] File tidak dapat dibaca
-- [ ] Format tidak dikenal
-- [ ] Struktur ambigu
-- [ ] Browser tidak kompatibel
-- [ ] Worker gagal dimuat/berjalan
-- [ ] Analisis timeout
-- [ ] Koneksi terputus setelah aset termuat (analisis lokal tetap jalan)
-- [ ] Reputasi tidak tersedia → laporan parsial
-- [ ] Percobaan ulang pemeriksaan
+- [x] File tidak dapat dibaca
+- [x] Format tidak dikenal
+- [x] Struktur ambigu
+- [x] Browser tidak kompatibel
+- [x] Worker gagal dimuat/berjalan
+- [x] Analisis timeout
+- [x] Koneksi terputus setelah aset termuat (analisis lokal tetap jalan)
+- [x] Reputasi tidak tersedia → laporan parsial
+- [x] Percobaan ulang pemeriksaan
 
 **Test case:** TC-009, TC-011, TC-012, TC-021, TC-028, TC-029, TC-032, TC-033, TC-044
 
 **Kriteria selesai:** setiap proses aktif dapat dibatalkan/dihapus dengan
 state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
+
+**Bukti Phase 05:** [arsitektur dan aturan lifecycle](docs/phase-05-state-management.md),
+[hasil pengujian unit, E2E, dan pemetaan TC/RC](docs/phase-05-test-results.md).
 
 ---
 

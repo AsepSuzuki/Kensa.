@@ -1,11 +1,13 @@
-# Kensa Web — Front-End (Phase 04)
+# Kensa Web — Front-End (Phase 05)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
-> Di `/`, Kensa mengenali format file, memeriksa ekstensi dan menghitung
-> SHA-256 di perangkat pengguna. Hasil ini tidak menentukan apakah file aman.
-> Laporan risiko di `/pratinjau` masih menggunakan data contoh.
+> Di `/`, Kensa mengenali format file, memeriksa ekstensi, menghitung SHA-256
+> di perangkat pengguna, dan mengelola seluruh alur lewat state machine
+> terpusat dengan pembatalan, retry, serta Hapus hasil. Hasil ini tidak
+> menentukan apakah file aman. Pemeriksaan reputasi online dan laporan risiko
+> di `/pratinjau` masih berupa fixture/mock; tidak ada hash yang dikirim.
 
 ## Menjalankan
 
@@ -22,7 +24,7 @@ npm run lint       # ESLint (flat config, Svelte + TypeScript)
 npm run format     # Prettier --write
 npm run format:check
 npm run audit:licenses  # perbarui ../docs/dependency-audit.md
-npm run test:unit  # Vitest (format/validasi, hashing, service Worker, controller)
+npm run test:unit  # Vitest (format/validasi, hashing, Worker, state machine, lifecycle, reputasi mock)
 npm run test:e2e   # Playwright + axe-core terhadap build produksi
 ```
 
@@ -38,10 +40,10 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 
 ## Rute
 
-| Rute         | Isi                                                                                |
-| ------------ | ---------------------------------------------------------------------------------- |
-| `/`          | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256) |
-| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture)                 |
+| Rute         | Isi                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `/`          | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256), dengan batal/hapus |
+| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture), terisolasi dari file pengguna      |
 
 ### Perilaku pemilihan file (Phase 02)
 
@@ -110,6 +112,41 @@ serta [benchmark](../docs/phase-04-benchmark.md).
   `../docs/phase-03-hashing-evaluation.md`; hasil ukur perangkat ada di
   `../docs/phase-03-benchmark.md`.
 
+### State pemeriksaan (Phase 05)
+
+- Pemeriksaan aktual memakai satu `AnalysisState` bertipe discriminated union
+  dengan sebelas status resmi: `idle`, `selected`, `validating`, `analyzing`,
+  `local_ready`, `awaiting_consent`, `checking_reputation`, `completed`,
+  `partial`, `failed`, `cancelled`. Transisi murni ada di
+  `src/lib/state/analysis/machine.ts`; controller hanya mengoordinasikan
+  Worker, reputasi, navigasi, dan cleanup.
+- Setiap pemeriksaan memiliki `analysisId` unik, terpisah dari `jobId` Worker
+  dan `requestId` reputasi. Retry lokal membuat `analysisId` dan `jobId` baru;
+  retry reputasi mempertahankan hasil lokal dan memakai `requestId` baru.
+  Callback dengan identitas lama diabaikan sehingga hasil antar-pemeriksaan
+  tidak tercampur.
+- **Batalkan analisis** menghentikan Worker, membatalkan request reputasi
+  (bila ada), menghapus timer, melepas `File` dan hasil, lalu menampilkan
+  layar `Analisis dibatalkan`. **Hapus hasil** tersedia di seluruh laporan,
+  Detail File, laporan parsial, detail deteksi, simulasi, layar error, dialog
+  consent, dan progres aktif; aksi ini mengembalikan state ke `idle`/Scanner
+  dengan toast `Hasil pemeriksaan dihapus dari sesi ini.` Pesan itu merujuk
+  pada pembersihan referensi di memori sesi, bukan penghapusan fisik.
+- Retry lokal memakai `File` yang masih tersedia, Worker baru, progres dan
+  error yang direset, serta timeout 30 detik baru. Browser tanpa Web Worker
+  menampilkan pesan kompatibilitas tanpa tombol retry dan tanpa fallback ke
+  fixture.
+- State dan timer pratinjau QA terpisah dari pemeriksaan aktual. Memilih file
+  asli di `/pratinjau` tetap menjalankan Worker nyata dengan
+  `selection.source === 'local'`.
+- Kontrak `ReputationClient.lookup(sha256, signal)` hanya diinjeksi pada
+  pengujian dengan mock deterministik; controller default tidak memiliki client
+  dan tidak membuat request jaringan. Timeout reputasi 20 detik, `AbortSignal`,
+  state `partial`, serta pengabaian respons terlambat diuji tanpa backend.
+  Provider nyata tetap menunggu DEC-10 (Phase 08).
+- Rincian arsitektur: [dokumentasi state management](../docs/phase-05-state-management.md)
+  dan [hasil pengujian Phase 05](../docs/phase-05-test-results.md).
+
 ### Mode pratinjau (`/pratinjau`)
 
 Parameter query (dapat juga diubah lewat bilah kontrol; terpilih otomatis
@@ -153,6 +190,8 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 - Validasi dan metadata file asli sesuai FR-001/Phase 02: satu file, maks.
   100.000.000 byte, file 0 byte dan pilihan banyak file ditolak, metadata
   aktual ditampilkan, nama dirender sebagai teks, dan tidak ada upload.
+- State machine Phase 05, pembatalan dan Clear Results terpusat, retry lokal
+  dengan identitas baru, error recovery, serta lifecycle consent/reputasi mock.
 - Layout mobile-first (320px teruji tanpa overflow horizontal), target
   sentuh ≥44px pada mobile, kontras batas kontrol interaktif ≥3:1,
   `prefers-reduced-motion` mematikan animasi (terverifikasi: spinner berhenti).
@@ -162,9 +201,11 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 
 ## Batasan / langkah berikut (belum dikerjakan)
 
-- State machine lengkap (Phase 05) dan pemeriksaan izin atau sertifikat APK.
-- Penilaian risiko lengkap, consent online, backend + provider reputasi, dan
-  riwayat sesi (FR-004, FR-008; DEC-10, DEC-11, DEC-13, DEC-16).
+- Pemeriksaan izin atau sertifikat APK lanjutan.
+- Penilaian risiko lengkap (Phase 06), Privacy Consent final (Phase 07),
+  backend + provider reputasi nyata (Phase 08, DEC-10), laporan keamanan
+  lengkap (Phase 09), dan riwayat sesi (FR-004, FR-008, DEC-11, DEC-13,
+  DEC-16).
 - PWA/service worker, Android, dan pengujian performa perangkat mobile acuan
   (target mobile belum diverifikasi).
 
@@ -179,6 +220,7 @@ src/
 │   ├── components/  layout, ui, scanner, report, apk, privacy, screens, preview
 │   ├── fixtures/    scenarios.ts (data uji + simulasi), preview.ts
 │   ├── state/       kensa.svelte.ts (controller alur + pratinjau QA)
+│   │   └── analysis/  types, events, machine, lifecycle, reputation
 │   ├── styles/      tokens, typography, base, layout, motion, utilities
 │   ├── workers/     hash.worker.ts (identifikasi, ekstensi, SHA-256)
 │   ├── types.ts
