@@ -311,15 +311,15 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 
 ### 6.1 Risk matrix
 
-- [ ] Mengimplementasikan penilaian risiko di client
-- [ ] Menggabungkan temuan lokal dan fakta reputasi
+- [x] Mengimplementasikan penilaian risiko di client
+- [x] Menggabungkan temuan lokal dan fakta reputasi
 - [ ] Mengimplementasikan seluruh aturan matriks risiko MVP §8.3
-- [ ] Menerapkan prioritas: High Risk > Suspicious > Informational/Unknown
-- [ ] Menghitung cakupan vendor yang memberi hasil
-- [ ] Memeriksa usia laporan reputasi terhadap ambang
-- [ ] Menangani reputasi tidak tersedia (tidak pernah menghasilkan No Detection)
-- [ ] Memastikan temuan lokal Suspicious tidak dilemahkan reputasi bersih (TC-046)
-- [ ] Menyediakan minimal satu unit test untuk setiap baris matriks risiko
+- [x] Menerapkan prioritas: High Risk > Suspicious > Informational/Unknown
+- [x] Menghitung cakupan vendor yang memberi hasil
+- [x] Memeriksa usia laporan reputasi terhadap ambang
+- [x] Menangani reputasi tidak tersedia (tidak pernah menghasilkan No Detection)
+- [x] Memastikan temuan lokal Suspicious tidak dilemahkan reputasi bersih (TC-046)
+- [x] Menyediakan minimal satu unit test untuk setiap baris matriks risiko
 
 ### 6.2 Klasifikasi hasil
 
@@ -333,23 +333,28 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 
 ### 6.3 Ketentuan No Detection (DEC-14)
 
-- [ ] Malicious = 0
-- [ ] Suspicious = 0
-- [ ] Minimal 30 vendor memberi hasil (malicious+suspicious+undetected+harmless)
-- [ ] Usia laporan ≤ 30 hari
-- [ ] Format sesuai ekstensi / tanpa temuan lokal berisiko
-- [ ] Vendor unsupported/timeout/failure **tidak** dihitung sebagai hasil
+- [x] Malicious = 0
+- [x] Suspicious = 0
+- [x] Minimal 30 vendor memberi hasil (malicious+suspicious+undetected+harmless)
+- [x] Usia laporan ≤ 30 hari
+- [x] Format sesuai ekstensi / tanpa temuan lokal berisiko
+- [x] Vendor unsupported/timeout/failure **tidak** dihitung sebagai hasil
 
 ### 6.4 Analysis coverage
 
-- [ ] Menerapkan nilai `local_only` / `local_and_reputation` / `partial`
-- [ ] Menampilkan cakupan pada laporan (terpisah dari tingkat risiko)
-- [ ] Menampilkan tanggal analisis untuk data reputasi lama
+- [x] Menerapkan nilai `local_only` / `local_and_reputation` / `partial`
+- [x] Menampilkan cakupan pada laporan (terpisah dari tingkat risiko)
+- [x] Menampilkan tanggal analisis untuk data reputasi lama
 
 **Test case:** TC-007, TC-014, TC-019, TC-023, TC-025, TC-026, TC-041, TC-045–047
 
 **Kriteria selesai:** setiap kombinasi temuan lokal × reputasi menghasilkan
 status sesuai matriks, terbukti oleh unit test.
+
+**Bukti Phase 06:** [matriks, aturan dan keputusan yang terbuka](docs/phase-06-risk-assessment.md),
+[hasil uji dan pemetaan TC](docs/phase-06-test-results.md).
+Checklist matriks tetap terbuka sampai pemilik produk memutuskan kombinasi
+yang dibahas di [Issue #10 §9](https://github.com/AsepSuzuki/Kensa./issues/10#issuecomment-8087050892).
 
 ---
 
