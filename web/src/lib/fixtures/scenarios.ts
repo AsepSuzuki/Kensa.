@@ -316,7 +316,10 @@ const BASE_SCENARIOS: Record<
 	}
 };
 
-const SIM_SCENARIOS: Record<'sim-eicar' | 'sim-apk' | 'sim-pdf' | 'sim-unknown', Scenario> = {
+const SIM_SCENARIOS: Record<
+	'sim-eicar' | 'sim-apk' | 'sim-pdf' | 'sim-stale' | 'sim-unknown',
+	Scenario
+> = {
 	'sim-eicar': {
 		id: 'sim-eicar',
 		label: 'EICAR — Risiko tinggi',
@@ -378,6 +381,19 @@ const SIM_SCENARIOS: Record<'sim-eicar' | 'sim-apk' | 'sim-pdf' | 'sim-unknown',
 		findings: [],
 		recommendation: BASE_SCENARIOS['no-detection'].recommendation
 	},
+	'sim-stale': {
+		id: 'sim-stale',
+		label: 'PDF dengan laporan lama',
+		riskStatus: 'unknown',
+		tone: 'unknown',
+		statusTitle: 'Belum diketahui',
+		statusDescription: 'Laporan reputasi sintetis melebihi usia yang dipersyaratkan.',
+		coverage: 'local_and_reputation',
+		modeLabel: 'Simulation',
+		simulation: true,
+		file: { ...BASE_SCENARIOS['no-detection'].file },
+		findings: []
+	},
 	'sim-unknown': {
 		id: 'sim-unknown',
 		label: 'Hash asing — Tidak dikenal',
@@ -424,7 +440,13 @@ export const DATA_UJI_IDS: ScenarioId[] = [
 	'partial'
 ];
 
-export const SIMULATION_IDS: ScenarioId[] = ['sim-eicar', 'sim-apk', 'sim-pdf', 'sim-unknown'];
+export const SIMULATION_IDS: ScenarioId[] = [
+	'sim-eicar',
+	'sim-apk',
+	'sim-pdf',
+	'sim-stale',
+	'sim-unknown'
+];
 
 export const RISK_TONE: Record<RiskStatus, StatusTone> = {
 	no_detection: 'ok',

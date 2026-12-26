@@ -4,6 +4,8 @@
 	import Card from '$lib/components/ui/Card.svelte';
 	import HashField from '$lib/components/ui/HashField.svelte';
 	import Pill from '$lib/components/ui/Pill.svelte';
+	import RiskAssessmentSummary from '$lib/components/report/RiskAssessmentSummary.svelte';
+	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
 	import type { FileSelection, PillTone, Scenario } from '$lib/types';
 	import type { LocalAnalysisResult } from '$lib/analysis/types';
 	import { formatLabels, statusLabels, evidenceLabels } from '$lib/analysis/identification/types';
@@ -19,6 +21,7 @@
 		onToggleApk,
 		selection = null,
 		localResult = null,
+		assessment = null,
 		onClear
 	}: {
 		scenario: Scenario;
@@ -29,6 +32,7 @@
 		onToggleApk: (value: boolean) => void;
 		selection?: FileSelection | null;
 		localResult?: LocalAnalysisResult | null;
+		assessment?: RiskAssessment | null;
 		onClear?: () => void;
 	} = $props();
 
@@ -62,6 +66,10 @@
 			<span class="mono file-name">{localMetadata.name}</span>
 			· <Pill tone="gray">Mode Local</Pill>
 		</p>
+
+		{#if assessment}
+			<RiskAssessmentSummary {assessment} />
+		{/if}
 
 		<Card flat>
 			<h2 class="card-title">Metadata file aktual</h2>
@@ -125,8 +133,8 @@
 		<Card flat>
 			<h2 class="card-title">Batasan versi ini</h2>
 			<p class="limitation">
-				Kensa memeriksa struktur dasar file dan menghitung SHA-256 di perangkat ini. Penilaian
-				risiko lengkap dan pemeriksaan reputasi online belum tersedia.
+				Kensa menilai temuan dari struktur dasar dan nama file. Pemeriksaan reputasi online nyata
+				belum tersedia.
 			</p>
 			<p class="type-small limitation-note">
 				Hash ini hanya sidik jari isi file. Hash tidak membuktikan file aman atau berbahaya, dan
@@ -146,10 +154,15 @@
 		<h1 class="type-section-title">Detail file</h1>
 		<p class="type-subtitle details-sub">
 			<span class="mono file-name">{scenario.file.name}</span>
-			· status
-			<Pill tone={pillTone}>{scenario.statusTitle}</Pill>
-			{#if scenario.simulation}<Pill tone="sim">SIMULATION</Pill>{/if}
+			{#if !assessment}
+				· status
+				<Pill tone={pillTone}>{scenario.statusTitle}</Pill>
+			{/if}
 		</p>
+
+		{#if assessment}
+			<RiskAssessmentSummary {assessment} simulation={scenario.simulation} />
+		{/if}
 
 		<Card flat>
 			<h3>Identitas file</h3>
@@ -170,8 +183,10 @@
 					<dt>Ketidaksesuaian</dt>
 					<dd>{scenario.file.mismatch}</dd>
 				{/if}
-				<dt>Cakupan analisis</dt>
-				<dd>{coverageDescription(scenario)}</dd>
+				{#if !assessment}
+					<dt>Cakupan analisis</dt>
+					<dd>{coverageDescription(scenario)}</dd>
+				{/if}
 			</dl>
 
 			<h3 class="hash-title">SHA-256 file</h3>

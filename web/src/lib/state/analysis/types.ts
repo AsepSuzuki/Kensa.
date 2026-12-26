@@ -5,7 +5,8 @@ import type {
 	LocalAnalysisStage
 } from '$lib/analysis/types';
 import type { SelectedFile } from '$lib/types';
-import type { ReputationFailure, ReputationResult } from './reputation';
+import type { ReputationReport } from '$lib/analysis/risk/reputation';
+import type { ReputationFailure } from './reputation';
 
 /**
  * Sebelas state resmi Analysis State Machine (PRD §14 / MVP §5).
@@ -55,6 +56,7 @@ export interface AnalyzingAnalysisState extends AnalysisStateBase {
 export interface LocalReadyAnalysisState extends AnalysisStateBase {
 	status: 'local_ready';
 	result: LocalAnalysisResult;
+	reputationDeclined?: true;
 }
 
 export interface AwaitingConsentAnalysisState extends AnalysisStateBase {
@@ -71,7 +73,7 @@ export interface CheckingReputationAnalysisState extends AnalysisStateBase {
 export interface CompletedAnalysisState extends AnalysisStateBase {
 	status: 'completed';
 	result: LocalAnalysisResult;
-	reputation: ReputationResult;
+	reputation: ReputationReport;
 }
 
 export interface PartialAnalysisState extends AnalysisStateBase {

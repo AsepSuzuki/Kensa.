@@ -177,6 +177,7 @@ export function transition(state: AnalysisState, event: AnalysisEvent): Analysis
 			if (state.status !== 'awaiting_consent') return state;
 			return {
 				status: 'local_ready',
+				...(event.type === 'DECLINE_CONSENT' ? { reputationDeclined: true } : {}),
 				analysisId: state.analysisId,
 				metadata: state.metadata,
 				result: state.result

@@ -17,6 +17,7 @@
 	import ScannerHome from '$lib/components/scanner/ScannerHome.svelte';
 	import SelectedScreen from '$lib/components/scanner/SelectedScreen.svelte';
 	import Toast from '$lib/components/ui/Toast.svelte';
+	import { assessPreviewRisk } from '$lib/fixtures/risk-preview';
 	import type { KensaController } from '$lib/state/kensa.svelte';
 
 	let { app, previewBar = false }: { app: KensaController; previewBar?: boolean } = $props();
@@ -121,6 +122,8 @@
 			onToggleApk={(value) => app.setApkPreview(value)}
 			selection={app.selection}
 			localResult={app.localHash}
+			assessment={app.riskAssessment ??
+				(app.scenario.simulation && !app.isLocalSelection ? assessPreviewRisk(app.scenario) : null)}
 		/>
 	{:else if app.screen === 'detection'}
 		<DetectionDetailsScreen
@@ -129,10 +132,11 @@
 			onClear={() => app.clearResults()}
 		/>
 	{:else if app.screen === 'partial'}
-		{#if app.localPartial}
+		{#if app.localPartial && app.riskAssessment}
 			<LocalPartialScreen
 				metadata={app.localPartial.metadata}
 				result={app.localPartial.result}
+				assessment={app.riskAssessment}
 				error={app.localPartial.error}
 				onCopy={copy}
 				onRetry={() => app.retryReputation()}
@@ -154,7 +158,6 @@
 		<SimulationScreen
 			scenario={app.scenario}
 			simScenarioId={app.simScenarioId}
-			statusIcon={app.statusIcon}
 			onChoose={(id) => app.chooseSimScenario(id)}
 			onDetails={() => app.openDetails()}
 			onNewFile={() => app.newFile()}
