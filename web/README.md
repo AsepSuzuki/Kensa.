@@ -151,9 +151,10 @@ serta [benchmark](../docs/phase-04-benchmark.md).
   ekstensi gambar menghasilkan **Mencurigakan**, JPEG berakhiran `.png`
   menghasilkan **Informasi tambahan**, dan hasil lokal tanpa temuan
   menghasilkan **Belum diketahui**.
-- Matriks di `src/lib/analysis/risk/` menghitung tingkat risiko dan cakupan
-  secara terpisah. Data reputasi usang tetap disertai tanggal analisis.
-  **Tidak ada deteksi** memerlukan laporan memadai dan terkini sesuai DEC-14.
+- Matriks di `src/lib/analysis/risk/` menghitung tingkat risiko, cakupan,
+  dan usia data secara terpisah. Deteksi positif tetap dihitung pada laporan
+  lama atau jika tanggal analisis tidak valid. **Tidak ada deteksi**
+  memerlukan laporan memadai dan terkini sesuai DEC-14.
 - Skenario Simulation di `/pratinjau` menjalankan matriks yang sama dengan
   fakta sintetis. Pemeriksaan file pengguna tetap Mode Local dan tidak
   menggunakan skenario tersebut.
@@ -172,8 +173,8 @@ tersimpan di URL):
   `partial` (SCR-15), `empty` (keadaan kosong FR-009)
 - `?kasus=<kasus>` — `suspicious`, `high-risk`, `no-detection`, `unknown`,
   `informational`, `partial`
-- `?sim=<skenario>` — `sim-eicar`, `sim-apk`, `sim-pdf`, `sim-stale`, `sim-unknown`
-  (khusus `layar=simulation`)
+- `?sim=<skenario>` — `sim-eicar`, `sim-apk`, `sim-pdf`, `sim-stale`,
+  `sim-stale-positive`, `sim-unknown` (khusus `layar=simulation`)
 - `?apk=1` — tampilkan panel APK Inspector (pratinjau opsional)
 
 Contoh:

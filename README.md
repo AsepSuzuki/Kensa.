@@ -12,6 +12,8 @@ dari sesi. Isi, metadata, dan hash tetap di perangkat.
 
 Pemeriksaan reputasi online nyata belum tersedia. Pengujian dan `/pratinjau`
 memakai data sintetis untuk memeriksa aturan reputasi dan ambang DEC-14.
+Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
+**Tidak ada deteksi** memerlukan laporan terkini dengan cakupan memadai.
 
 ## Menjalankan di localhost
 

@@ -313,7 +313,7 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 
 - [x] Mengimplementasikan penilaian risiko di client
 - [x] Menggabungkan temuan lokal dan fakta reputasi
-- [ ] Mengimplementasikan seluruh aturan matriks risiko MVP §8.3
+- [x] Mengimplementasikan seluruh aturan matriks risiko MVP §8.3 sesuai keputusan Phase 06
 - [x] Menerapkan prioritas: High Risk > Suspicious > Informational/Unknown
 - [x] Menghitung cakupan vendor yang memberi hasil
 - [x] Memeriksa usia laporan reputasi terhadap ambang
@@ -328,7 +328,7 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 | High Risk | Bukti reputasi kuat sesuai matriks (mis. malicious ≥ 5) |
 | Suspicious | Indikasi mencurigakan dari format/ekstensi atau reputasi |
 | Informational | Mismatch non-eksekutabel / temuan format saja (TC-045) |
-| Unknown | Hash tak ditemukan, cakupan kurang, atau bukti belum cukup |
+| Unknown | Bukti belum cukup, misalnya nol deteksi dengan cakupan kurang dan tanpa temuan lokal |
 | No Detection | 0 deteksi **dan** seluruh syarat cakupan DEC-14 terpenuhi |
 
 ### 6.3 Ketentuan No Detection (DEC-14)
@@ -337,8 +337,8 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 - [x] Suspicious = 0
 - [x] Minimal 30 vendor memberi hasil (malicious+suspicious+undetected+harmless)
 - [x] Usia laporan ≤ 30 hari
-- [x] Format sesuai ekstensi / tanpa temuan lokal berisiko
-- [x] Vendor unsupported/timeout/failure **tidak** dihitung sebagai hasil
+- [x] Format sesuai ekstensi dan tanpa temuan lokal
+- [x] Vendor `unsupported`, `timeout`, `confirmedTimeout`, dan `failure` **tidak** dihitung sebagai hasil
 
 ### 6.4 Analysis coverage
 
@@ -351,10 +351,8 @@ state bersih, dan tidak ada hasil antar-pemeriksaan yang tercampur.
 **Kriteria selesai:** setiap kombinasi temuan lokal × reputasi menghasilkan
 status sesuai matriks, terbukti oleh unit test.
 
-**Bukti Phase 06:** [matriks, aturan dan keputusan yang terbuka](docs/phase-06-risk-assessment.md),
+**Bukti Phase 06:** [matriks dan keputusan produk](docs/phase-06-risk-assessment.md#keputusan-phase-06),
 [hasil uji dan pemetaan TC](docs/phase-06-test-results.md).
-Checklist matriks tetap terbuka sampai pemilik produk memutuskan kombinasi
-yang dibahas di [Issue #10 §9](https://github.com/AsepSuzuki/Kensa./issues/10#issuecomment-8087050892).
 
 ---
 
