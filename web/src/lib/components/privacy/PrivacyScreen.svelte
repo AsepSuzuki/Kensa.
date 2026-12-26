@@ -5,27 +5,27 @@
 
 	const points: Finding[] = [
 		{
-			title: 'File tidak pernah diunggah.',
-			text: 'Identifikasi format, hash, dan metadata APK diproses lokal di browser.',
+			title: 'Pemeriksaan berlangsung di browser.',
+			text: 'Kensa mengenali format dan menghitung SHA-256 di perangkatmu. Isi dan nama file tidak diunggah.',
 			tone: 'ok'
 		},
 		{
-			title: 'Hanya SHA-256 yang dapat dikirim,',
-			text: 'itu pun hanya setelah persetujuan eksplisit pada dialog consent.',
+			title: 'Pemeriksaan reputasi online belum tersedia.',
+			text: 'Jika tersedia, langkah ini opsional. Sebelum kamu menyetujui pengiriman SHA-256, Kensa akan menampilkan hash dan nama penyedia tujuannya.',
 			tone: 'ok'
 		},
 		{
 			title: 'Metadata APK tetap lokal.',
-			text: 'Nama paket, versi, izin, dan sidik jari sertifikat tidak dikirim ke backend.',
+			text: 'Jika tersedia, nama paket, versi, izin, dan sidik jari sertifikat tetap berada di perangkat.',
 			tone: 'ok'
 		},
 		{
-			title: 'Tanpa akun, tanpa database.',
-			text: 'Riwayat hanya hidup di sesi browser ini dan hilang saat tab ditutup.',
+			title: 'Kamu bisa memakai atau menghapus hasil lokal.',
+			text: 'Hasil pemeriksaan hanya ada di memori halaman. Pilih Hapus hasil untuk membersihkannya, atau muat ulang halaman.',
 			tone: 'ok'
 		},
 		{
-			text: 'Hash yang sudah dikenal penyedia reputasi dapat dikaitkan dengan sampel yang tercatat di sana — itu sebabnya consent selalu diminta lebih dulu.',
+			text: 'Penyedia reputasi bisa mengaitkan SHA-256 yang sudah dikenal dengan sampel yang tercatat di layanannya.',
 			tone: 'susp'
 		}
 	];
@@ -34,8 +34,7 @@
 <div class="privacy">
 	<h1 class="type-page-title privacy-title">Privasi di Kensa</h1>
 	<p class="type-subtitle privacy-sub">
-		Kensa dirancang privacy-first: pemeriksaan utama tidak memerlukan akun dan tidak mengunggah
-		file.
+		Kamu bisa memeriksa file tanpa akun. Pemeriksaan lokal tidak mengirim isi file atau SHA-256.
 	</p>
 
 	<Card flat>
@@ -43,8 +42,8 @@
 	</Card>
 
 	<p class="type-small">
-		Prototipe ini hanya memakai data fixture di perangkatmu. Tidak ada backend, tidak ada penyedia
-		reputasi yang dihubungi, dan tidak ada file yang meninggalkan browser.
+		Pratinjau berlabel SIMULATION memakai data contoh. Mode tersebut tidak mengirim SHA-256 atau
+		menghubungi penyedia reputasi.
 	</p>
 </div>
 

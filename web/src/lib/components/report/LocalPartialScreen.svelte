@@ -25,7 +25,7 @@
 		assessment: RiskAssessment;
 		error: ReputationFailure;
 		onCopy: (text: string) => void | Promise<boolean>;
-		onRetry: () => void;
+		onRetry: (event: MouseEvent) => void;
 		onLocal: () => void;
 		onClear: () => void;
 		onNewFile: () => void;

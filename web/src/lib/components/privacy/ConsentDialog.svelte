@@ -1,31 +1,44 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import HashField from '$lib/components/ui/HashField.svelte';
-	import type { Scenario } from '$lib/types';
 
-	let {
-		scenario,
-		hash,
-		onDecline,
-		onApprove,
-		onDismiss,
-		onClear
-	}: {
-		scenario: Scenario;
-		hash?: string;
+	interface Details {
+		hash: string;
+		providerName: string;
+		preview?: boolean;
 		onDecline: () => void;
 		onApprove: () => void;
 		onDismiss: () => void;
-		onClear: () => void;
-	} = $props();
+	}
+
+	let { details, takeTrigger }: { details: Details; takeTrigger: () => HTMLElement | null } =
+		$props();
+	const { hash, providerName, preview, onDecline, onApprove, onDismiss } = untrack(() => details);
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
 	onMount(() => {
-		if (dialog && !dialog.open) dialog.showModal();
-		dialog?.querySelector<HTMLButtonElement>('.consent-foot, .btnrow .btn')?.focus();
+		const modal = dialog;
+		if (!modal) return;
+		const activeElement = document.activeElement;
+		const opener = takeTrigger() ?? (activeElement instanceof HTMLElement ? activeElement : null);
+		modal.showModal();
+		modal.querySelector<HTMLElement>('[data-consent-initial]')?.focus({ preventScroll: true });
+		modal.scrollTop = 0;
+
+		return () => {
+			modal.close();
+			void tick().then(() => {
+				if (document.querySelector('dialog[open]')) return;
+				if (opener?.isConnected && opener !== document.body) {
+					opener.focus({ preventScroll: true });
+					if (document.activeElement === opener) return;
+				}
+				document.getElementById('konten')?.focus({ preventScroll: true });
+			});
+		};
 	});
 
 	function handleCancel(event: Event) {
@@ -60,18 +73,24 @@
 			</div>
 		</div>
 
+		{#if preview}
+			<p class="type-small consent-preview">
+				Pratinjau dialog. Tidak ada pemeriksaan reputasi atau pengiriman SHA-256.
+			</p>
+		{/if}
+		<p class="consent-provider"><strong>Penyedia reputasi:</strong> {providerName}</p>
 		<ul class="findings consent-list">
 			<li>
 				<span class="fi" data-tone="ok"><Icon name="check" size={17} /></span>
 				<span>
-					<b>Yang dikirim:</b> hanya SHA-256 file ini, lewat backend Kensa ke penyedia reputasi.
+					<b>Yang dikirim saat pemeriksaan online:</b> hanya SHA-256 file ini, lewat backend Kensa.
 				</span>
 			</li>
 			<li>
 				<span class="fi" data-tone="ok"><Icon name="check" size={17} /></span>
 				<span>
-					<b>Yang tidak dikirim:</b> isi file, nama file, nama paket, versi, dan izin APK. Metadata itu
-					tetap lokal.
+					<b>Yang tetap di perangkat:</b> isi file, nama file, serta metadata APK seperti nama paket,
+					versi, izin, dan sidik jari sertifikat.
 				</span>
 			</li>
 			<li>
@@ -84,19 +103,21 @@
 		</ul>
 
 		<div class="consent-hash">
-			<p class="hash-label">SHA-256 yang akan dikirim</p>
-			<HashField hash={hash ?? scenario.file.hash} copyable={false} label="SHA-256" />
+			<p class="hash-label">SHA-256 file ini</p>
+			<HashField {hash} copyable={false} label="SHA-256" />
 		</div>
 
-		<div class="btnrow">
-			<Button variant="ghost" onclick={onDecline}>Tidak, tetap lokal</Button>
-			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
-			<Button variant="primary" onclick={onApprove}>Setuju, kirim SHA-256</Button>
-		</div>
 		<p class="type-small consent-foot">
-			Pada versi ini belum ada pemeriksaan reputasi nyata — tidak ada SHA-256 yang dikirim ke
-			jaringan.
+			Jika menolak, kamu tetap bisa membaca hasil lokal. Persetujuan berlaku untuk satu pemeriksaan
+			reputasi atas file ini.
 		</p>
+		<div class="btnrow">
+			<Button variant="ghost" onclick={onDecline} data-consent-initial>
+				Gunakan hasil lokal saja
+			</Button>
+			<Button variant="ghost" onclick={onDismiss}>Batalkan</Button>
+			<Button variant="primary" onclick={onApprove}>Lanjutkan pemeriksaan online</Button>
+		</div>
 	</div>
 </dialog>
 
@@ -107,6 +128,8 @@
 		padding: 0;
 		width: min(460px, calc(100vw - 32px));
 		max-width: 460px;
+		max-height: calc(100dvh - 24px);
+		overflow-wrap: anywhere;
 		box-shadow: var(--shadow-dialog);
 	}
 
@@ -144,7 +167,12 @@
 	}
 
 	.consent-list {
-		margin-top: 16px;
+		margin-top: 10px;
+	}
+
+	.consent-provider,
+	.consent-preview {
+		margin-top: 14px;
 	}
 
 	.consent-hash {
