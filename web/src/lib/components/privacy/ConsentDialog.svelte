@@ -7,14 +7,18 @@
 
 	let {
 		scenario,
+		hash,
 		onDecline,
 		onApprove,
-		onDismiss
+		onDismiss,
+		onClear
 	}: {
 		scenario: Scenario;
+		hash?: string;
 		onDecline: () => void;
 		onApprove: () => void;
 		onDismiss: () => void;
+		onClear: () => void;
 	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -81,16 +85,17 @@
 
 		<div class="consent-hash">
 			<p class="hash-label">SHA-256 yang akan dikirim</p>
-			<HashField hash={scenario.file.hash} copyable={false} label="SHA-256" />
+			<HashField hash={hash ?? scenario.file.hash} copyable={false} label="SHA-256" />
 		</div>
 
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onDecline}>Tidak, tetap lokal</Button>
+			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			<Button variant="primary" onclick={onApprove}>Setuju, kirim SHA-256</Button>
 		</div>
 		<p class="type-small consent-foot">
-			Pada pratinjau prototipe persetujuan hanya dicatat di UI — tidak ada SHA-256 yang benar-benar
-			dikirim.
+			Pada versi ini belum ada pemeriksaan reputasi nyata — tidak ada SHA-256 yang dikirim ke
+			jaringan.
 		</p>
 	</div>
 </dialog>

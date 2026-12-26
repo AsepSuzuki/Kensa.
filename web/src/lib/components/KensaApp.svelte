@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import AppShell from '$lib/components/layout/AppShell.svelte';
 	import ConsentDialog from '$lib/components/privacy/ConsentDialog.svelte';
 	import PrivacyScreen from '$lib/components/privacy/PrivacyScreen.svelte';
 	import PreviewBar from '$lib/components/preview/PreviewBar.svelte';
 	import DetectionDetailsScreen from '$lib/components/report/DetectionDetailsScreen.svelte';
 	import FileDetailsScreen from '$lib/components/report/FileDetailsScreen.svelte';
+	import LocalPartialScreen from '$lib/components/report/LocalPartialScreen.svelte';
 	import PartialScreen from '$lib/components/report/PartialScreen.svelte';
 	import ReportScreen from '$lib/components/report/ReportScreen.svelte';
 	import SimulationScreen from '$lib/components/report/SimulationScreen.svelte';
@@ -20,11 +21,20 @@
 
 	let { app, previewBar = false }: { app: KensaController; previewBar?: boolean } = $props();
 
+	let lastScreen = untrack(() => app.screen);
+
 	onMount(() => {
 		if (app.preview) app.applyPreviewQuery(window.location.search);
 	});
 
 	onDestroy(() => app.destroy());
+
+	$effect(() => {
+		const current = app.screen;
+		if (current === lastScreen) return;
+		lastScreen = current;
+		document.getElementById('konten')?.focus({ preventScroll: true });
+	});
 
 	const copy = (text: string) => app.copyToClipboard(text);
 </script>
@@ -76,13 +86,16 @@
 			stage={app.localStage}
 			inspectedContainer={app.inspectedContainer}
 			isLocal={app.selection?.source === 'local'}
+			checkingReputation={app.isCheckingReputation}
 			processedBytes={app.progressBytes}
 			totalBytes={app.progressTotalBytes}
 			errorMessage={app.localError?.message ?? ''}
+			errorCode={app.localErrorCode}
 			canRetry={app.canRetryLocal}
 			onRetry={() => app.retryLocalAnalysis()}
 			onPickAnother={() => app.goScanner()}
 			onCancel={() => app.cancelAnalysis()}
+			onClear={() => app.clearResults()}
 		/>
 	{:else if app.screen === 'report' || app.screen === 'consent'}
 		<ReportScreen
@@ -110,15 +123,33 @@
 			localResult={app.localHash}
 		/>
 	{:else if app.screen === 'detection'}
-		<DetectionDetailsScreen scenario={app.scenario} onBack={() => app.backToReport()} />
-	{:else if app.screen === 'partial'}
-		<PartialScreen
+		<DetectionDetailsScreen
 			scenario={app.scenario}
-			onRetry={() => app.retryReputation()}
-			onLocal={() => app.backToReport()}
-			onDetails={() => app.openDetails()}
-			onNewFile={() => app.newFile()}
+			onBack={() => app.backToReport()}
+			onClear={() => app.clearResults()}
 		/>
+	{:else if app.screen === 'partial'}
+		{#if app.localPartial}
+			<LocalPartialScreen
+				metadata={app.localPartial.metadata}
+				result={app.localPartial.result}
+				error={app.localPartial.error}
+				onCopy={copy}
+				onRetry={() => app.retryReputation()}
+				onLocal={() => app.useLocalResult()}
+				onClear={() => app.clearResults()}
+				onNewFile={() => app.newFile()}
+			/>
+		{:else}
+			<PartialScreen
+				scenario={app.scenario}
+				onRetry={() => app.retryReputation()}
+				onLocal={() => app.backToReport()}
+				onDetails={() => app.openDetails()}
+				onNewFile={() => app.newFile()}
+				onClear={() => app.clearResults()}
+			/>
+		{/if}
 	{:else if app.screen === 'simulation'}
 		<SimulationScreen
 			scenario={app.scenario}
@@ -127,12 +158,14 @@
 			onChoose={(id) => app.chooseSimScenario(id)}
 			onDetails={() => app.openDetails()}
 			onNewFile={() => app.newFile()}
+			onClear={() => app.clearResults()}
 		/>
 	{:else if app.screen === 'error'}
 		<ErrorScreen
 			onRetry={() => app.retryReputation()}
 			onLocal={() => app.backToReport()}
 			onScanner={() => app.goScanner()}
+			onClear={() => app.clearResults()}
 		/>
 	{:else if app.screen === 'cancelled'}
 		<CancelledScreen onScanner={() => app.goScanner()} onPickAgain={() => app.goScanner()} />
@@ -143,12 +176,14 @@
 	{/if}
 </AppShell>
 
-{#if app.screen === 'consent'}
+{#if app.screen === 'consent' || app.isAwaitingConsent}
 	<ConsentDialog
 		scenario={app.scenario}
+		hash={app.consentHash}
 		onDecline={() => app.declineConsent()}
 		onApprove={() => app.approveConsent()}
 		onDismiss={() => app.dismissConsent()}
+		onClear={() => app.clearResults()}
 	/>
 {/if}
 

@@ -3,12 +3,16 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: Phase 04 — File Identification System.** Pilih satu file berukuran
+**Status: Phase 05 — Analysis State Management.** Pilih satu file berukuran
 1–100.000.000 byte di `/`. Kensa memeriksa format dari isi file, membandingkan
-ekstensinya, lalu menghitung SHA-256 secara bertahap di Web Worker. Detail File
-menampilkan dasar identifikasi dan hash yang bisa disalin. Isi, metadata, dan
-hash tetap di perangkat. Penilaian risiko dan reputasi online belum tersedia.
-Laporan risiko di `/pratinjau` menggunakan data contoh.
+ekstensinya, lalu menghitung SHA-256 secara bertahap di Web Worker. Seluruh
+alur pemeriksaan aktual dikelola satu state machine terpusat: file dapat
+dibatalkan, dihapus hasilnya, dicoba ulang setelah gagal, dan hasil lama tidak
+tercampur dengan pemeriksaan baru. Detail File menampilkan dasar identifikasi
+dan hash yang bisa disalin. Isi, metadata, dan hash tetap di perangkat.
+Penilaian risiko dan pemeriksaan reputasi online nyata belum tersedia;
+lifecycle consent/reputasi diuji dengan mock. Laporan risiko di `/pratinjau`
+menggunakan data contoh.
 
 ## Menjalankan di localhost
 
@@ -52,4 +56,6 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Pilihan parser dan batas ZIP](docs/phase-04-parser-evaluation.md)
 - [Pengujian 16 format](docs/phase-04-identification-results.md)
 - [Performa Phase 04](docs/phase-04-benchmark.md)
+- [Arsitektur state management Phase 05](docs/phase-05-state-management.md)
+- [Hasil pengujian Phase 05](docs/phase-05-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)

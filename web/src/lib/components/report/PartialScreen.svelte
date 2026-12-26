@@ -12,13 +12,15 @@
 		onRetry,
 		onLocal,
 		onDetails,
-		onNewFile
+		onNewFile,
+		onClear
 	}: {
 		scenario: Scenario;
 		onRetry: () => void;
 		onLocal: () => void;
 		onDetails: () => void;
 		onNewFile: () => void;
+		onClear: () => void;
 	} = $props();
 </script>
 
@@ -52,6 +54,7 @@
 	</div>
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 		<Button variant="ghost" onclick={onNewFile}>Periksa file lain</Button>
 	</div>
 	<p class="type-small partial-note">

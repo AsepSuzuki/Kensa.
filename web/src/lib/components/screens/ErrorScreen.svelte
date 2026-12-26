@@ -8,11 +8,13 @@
 	let {
 		onRetry,
 		onLocal,
-		onScanner
+		onScanner,
+		onClear
 	}: {
 		onRetry: () => void;
 		onLocal: () => void;
 		onScanner: () => void;
+		onClear: () => void;
 	} = $props();
 
 	const issues: Finding[] = [
@@ -58,6 +60,7 @@
 	</div>
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onScanner}>Kembali ke Scanner</Button>
+		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 	</div>
 </div>
 
