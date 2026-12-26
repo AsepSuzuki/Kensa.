@@ -58,8 +58,8 @@
 		not_found: 'Hash file ini tidak ditemukan. Tidak ada statistik vendor untuk ditampilkan.',
 		no_vendor_results: 'Tidak ada vendor yang memberi hasil yang dapat dihitung.',
 		insufficient_vendors: 'Kurang dari 30 vendor memberi hasil.',
-		stale: 'Usia laporan melebihi 30 hari.',
-		unknown_date: 'Waktu analisis terakhir tidak dapat dipastikan.',
+		stale: 'Usia laporan melebihi 30 hari. Hasil pemeriksaan terbaru mungkin berbeda.',
+		unknown_date: 'Tanggal analisis reputasi tidak dapat diverifikasi.',
 		many_malicious: 'Setidaknya lima vendor melaporkan deteksi malicious.',
 		consistent_malicious:
 			'Setidaknya dua deteksi malicious memiliki bukti kategori ancaman yang konsisten.',

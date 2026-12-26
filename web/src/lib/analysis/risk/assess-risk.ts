@@ -126,30 +126,32 @@ export function assessRisk(
 		else if (respondingVendors < MIN_RESPONDING_VENDORS) reasons.push('insufficient_vendors');
 		if (freshness !== 'current') reasons.push(freshness === 'stale' ? 'stale' : 'unknown_date');
 
-		// Fakta lama/tanpa waktu yang sah tetap terlihat, tetapi tidak menaikkan risiko.
+		const hasConsistentThreatCategory =
+			input.source === 'simulation' && input.consistentThreatCategory === true;
+		if (malicious >= 5 || (malicious >= 2 && hasConsistentThreatCategory)) {
+			riskLevel = 'high_risk';
+			reasons.push(malicious >= 5 ? 'many_malicious' : 'consistent_malicious');
+			recommendations.add('do_not_open');
+		} else if (malicious > 0 || suspicious > 0) {
+			riskLevel = 'suspicious';
+			if (malicious > 0) reasons.push('malicious_reports');
+			else reasons.push(suspicious >= 3 ? 'suspicious_reports' : 'few_suspicious_reports');
+		} else if (
+			freshness === 'current' &&
+			respondingVendors >= MIN_RESPONDING_VENDORS &&
+			local.extensionAnalysis.comparison === 'match' &&
+			localAssessment.reasons.length === 0
+		) {
+			riskLevel = 'no_detection';
+			reasons.push('no_detections');
+		}
+
 		if (freshness === 'current') {
-			if (malicious >= 5 || (malicious >= 2 && input.consistentThreatCategory)) {
-				riskLevel = 'high_risk';
-				reasons.push(malicious >= 5 ? 'many_malicious' : 'consistent_malicious');
-				recommendations.add('do_not_open');
-			} else if (malicious > 0 || suspicious >= 3) {
-				riskLevel = 'suspicious';
-				reasons.push(malicious > 0 ? 'malicious_reports' : 'suspicious_reports');
-			} else if (suspicious > 0) {
-				reasons.push('few_suspicious_reports');
-				// RM-005 menyebut tidak ada temuan lokal lain. Kasus gabungan masih perlu keputusan.
-				if (localAssessment.level === 'unknown') riskLevel = 'suspicious';
-			} else if (
-				respondingVendors >= MIN_RESPONDING_VENDORS &&
-				local.extensionAnalysis.comparison === 'match' &&
-				localAssessment.reasons.length === 0
-			) {
-				riskLevel = 'no_detection';
-				reasons.push('no_detections');
-			}
 			for (const code of input.reputationRecommendations ?? []) {
 				if (code !== 'no_action_needed') recommendations.add(code);
 			}
+		} else if (freshness === 'unknown' || malicious > 0 || suspicious > 0) {
+			recommendations.add('rescan_later');
 		}
 	} else {
 		reasons.push(input.kind);

@@ -88,7 +88,6 @@ export function readReputationReport(provider: string, data: unknown): Reputatio
 	const { source, status, statistics, lastAnalysisAt, threatCategory, detections } = data;
 	if (status === 'unknown') return { kind: 'not_found', provider, source };
 	if (status !== 'completed' || !isVendorStatistics(statistics)) return null;
-	if (lastAnalysisAt != null && typeof lastAnalysisAt !== 'string') return null;
 	if (threatCategory != null && typeof threatCategory !== 'string') return null;
 	if (detections !== undefined && (!Array.isArray(detections) || !detections.every(isDetection))) {
 		return null;
@@ -105,7 +104,7 @@ export function readReputationReport(provider: string, data: unknown): Reputatio
 		provider,
 		source,
 		statistics,
-		lastAnalysisAt,
+		lastAnalysisAt: typeof lastAnalysisAt === 'string' ? lastAnalysisAt : null,
 		threatCategory,
 		detections,
 		reputationRecommendations: recommendations,

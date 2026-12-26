@@ -11,6 +11,7 @@ const HASH_INFO = '62552dac19af134bbe91410064d73e3ca11850502d95f397dd385f4c2af73
 const HASH_PARTIAL = 'ea85715e988bb38bcd46d2e47abba6235e0cc8270f6ac30aa2474785c52a169c';
 const HASH_EICAR = '8a83d1fb140e7f58da787b4f9a57bd763109be2aae990504f3bbb40cc58bf06f';
 const HASH_FOREIGN = '563e62598f5c15dcf490f69f0ffe53dc510aa8070887b460450c2448a17c31d4';
+const HASH_STALE_POSITIVE = 'a333e1fe535eb8209ff48f84ada0c601b709695ed9c5d39d542f025187be51df';
 
 const APK_PREVIEW_DATA = {
 	packageName: 'com.undangan.pernikahan',
@@ -317,7 +318,7 @@ const BASE_SCENARIOS: Record<
 };
 
 const SIM_SCENARIOS: Record<
-	'sim-eicar' | 'sim-apk' | 'sim-pdf' | 'sim-stale' | 'sim-unknown',
+	'sim-eicar' | 'sim-apk' | 'sim-pdf' | 'sim-stale' | 'sim-stale-positive' | 'sim-unknown',
 	Scenario
 > = {
 	'sim-eicar': {
@@ -394,6 +395,24 @@ const SIM_SCENARIOS: Record<
 		file: { ...BASE_SCENARIOS['no-detection'].file },
 		findings: []
 	},
+	'sim-stale-positive': {
+		id: 'sim-stale-positive',
+		label: 'PDF dengan deteksi pada laporan lama',
+		riskStatus: 'high_risk',
+		tone: 'high',
+		statusTitle: 'Risiko tinggi',
+		statusDescription:
+			'Laporan reputasi sintetis yang berusia lebih dari 30 hari memuat lima deteksi malicious.',
+		coverage: 'local_and_reputation',
+		modeLabel: 'Simulation',
+		simulation: true,
+		file: {
+			...BASE_SCENARIOS['no-detection'].file,
+			name: 'contoh-deteksi-lama.pdf',
+			hash: HASH_STALE_POSITIVE
+		},
+		findings: []
+	},
 	'sim-unknown': {
 		id: 'sim-unknown',
 		label: 'Hash asing — Tidak dikenal',
@@ -445,6 +464,7 @@ export const SIMULATION_IDS: ScenarioId[] = [
 	'sim-apk',
 	'sim-pdf',
 	'sim-stale',
+	'sim-stale-positive',
 	'sim-unknown'
 ];
 

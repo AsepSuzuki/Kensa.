@@ -12,7 +12,8 @@ const FIXTURE_TIME = Date.parse('2026-12-26T00:00:00Z');
 
 /** Fakta sintetis untuk skenario UI. Tidak menerima hash atau hasil file pengguna. */
 export function assessPreviewRisk(scenario: Scenario) {
-	const isPdf = scenario.id === 'sim-pdf' || scenario.id === 'sim-stale';
+	const isStale = scenario.id === 'sim-stale' || scenario.id === 'sim-stale-positive';
+	const isPdf = scenario.id === 'sim-pdf' || isStale;
 	const identification =
 		scenario.id === 'sim-apk' ? identified('apk') : isPdf ? identified('pdf') : UNKNOWN_FORMAT;
 	const local = {
@@ -30,10 +31,9 @@ export function assessPreviewRisk(scenario: Scenario) {
 			: {
 					...source,
 					kind: 'available',
-					lastAnalysisAt:
-						scenario.id === 'sim-stale' ? '2026-10-01T00:00:00Z' : '2026-12-25T00:00:00Z',
+					lastAnalysisAt: isStale ? '2026-10-01T00:00:00Z' : '2026-12-25T00:00:00Z',
 					statistics: {
-						malicious: scenario.id === 'sim-eicar' ? 5 : 0,
+						malicious: scenario.id === 'sim-eicar' || scenario.id === 'sim-stale-positive' ? 5 : 0,
 						suspicious: 0,
 						undetected: 30,
 						harmless: 0,

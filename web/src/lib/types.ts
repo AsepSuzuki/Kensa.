@@ -19,6 +19,7 @@ export type ScenarioId =
 	| 'sim-apk'
 	| 'sim-pdf'
 	| 'sim-stale'
+	| 'sim-stale-positive'
 	| 'sim-unknown';
 
 export type Screen =
