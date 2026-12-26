@@ -3,10 +3,11 @@ import { KensaController } from '$lib/state/kensa.svelte';
 import { LocalAnalysisService } from '$lib/analysis/local-analysis';
 import {
 	createReputationFailure,
+	type ReputationProvider,
 	reputationFailureFromError
 } from '$lib/state/analysis/reputation';
 import { FakeWorker, HASH_A, HASH_B, completeMessage } from '../fixtures/fake-worker';
-import { MockReputationClient, notFoundResponse } from '../fixtures/mock-reputation';
+import { MOCK_PROVIDER, MockReputationClient, notFoundResponse } from '../fixtures/mock-reputation';
 
 async function settle(): Promise<void> {
 	await Promise.resolve();
@@ -50,6 +51,7 @@ afterEach(() => {
 describe('Consent dan Reputation Lookup (mock)', () => {
 	it('tidak memanggil lookup tanpa persetujuan; tolak dan tutup dialog mempertahankan hasil lokal', () => {
 		const { controller, client } = readyController();
+		expect(client?.calls).toHaveLength(0);
 		controller.requestReputation();
 		expect(controller.analysisState.status).toBe('awaiting_consent');
 		expect(controller.isAwaitingConsent).toBe(true);
@@ -59,12 +61,17 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
 		expect(controller.screen).toBe('details');
+		expect(controller.riskAssessment).toMatchObject({
+			coverage: 'local_only',
+			reputationReasons: ['declined']
+		});
 		expect(client?.calls).toHaveLength(0);
 
 		controller.requestReputation();
 		controller.dismissConsent();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.screen).toBe('details');
+		expect(controller.riskAssessment?.reputationReasons).toEqual(['not_requested']);
 		expect(client?.calls).toHaveLength(0);
 		controller.destroy();
 	});
@@ -72,7 +79,10 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 	it('lookup hanya dipanggil setelah persetujuan, memakai SHA-256 lokal dan AbortSignal', async () => {
 		const { controller, client } = readyController();
 		controller.requestReputation();
-		controller.approveConsent();
+		const consent = controller.pendingConsent;
+		expect(consent).toMatchObject({ analysisId: 'analysis-001', provider: MOCK_PROVIDER });
+		controller.approveConsent(consent);
+		controller.approveConsent(consent);
 
 		expect(controller.analysisState).toMatchObject({
 			status: 'checking_reputation',
@@ -260,50 +270,58 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.destroy();
 	});
 
-	it('persetujuan file A tidak berlaku untuk file B dan lookup A yang terlambat diabaikan', async () => {
-		const { controller, workers, client } = readyController();
-		controller.requestReputation();
-		controller.approveConsent();
-		const callA = client?.calls[0];
+	it.each([HASH_A, HASH_B])(
+		'respons A tidak berlaku untuk file B dengan hash %s',
+		async (hashB) => {
+			const { controller, workers, client } = readyController();
+			controller.requestReputation();
+			const consentA = controller.pendingConsent;
+			controller.approveConsent(consentA);
+			const callA = client?.calls[0];
 
-		controller.acceptFiles([new File(['def'], 'kedua.txt')]);
-		expect(callA?.signal.aborted).toBe(true);
-		expect(controller.analysisState).toMatchObject({
-			status: 'selected',
-			metadata: { name: 'kedua.txt' }
-		});
-		controller.approveConsent();
-		expect(controller.screen).not.toBe('progress');
-		expect(client?.calls).toHaveLength(1);
+			controller.acceptFiles([new File([hashB === HASH_A ? 'abc' : 'hello'], 'kedua.txt')]);
+			expect(callA?.signal.aborted).toBe(true);
+			expect(controller.analysisState).toMatchObject({
+				status: 'selected',
+				metadata: { name: 'kedua.txt' }
+			});
+			controller.approveConsent();
+			expect(controller.screen).not.toBe('progress');
+			expect(client?.calls).toHaveLength(1);
 
-		controller.startAnalysis();
-		workers[1].emit(completeMessage(workers[1].latestJobId(), HASH_B));
-		expect(controller.localHash?.sha256).toBe(HASH_B);
+			controller.startAnalysis();
+			const size = hashB === HASH_A ? 3 : 5;
+			workers[1].emit(completeMessage(workers[1].latestJobId(), hashB, size));
+			expect(controller.localHash?.sha256).toBe(hashB);
 
-		client?.resolve(0, notFoundResponse('mock-A'));
-		await settle();
-		expect(controller.analysisState.status).toBe('local_ready');
-		expect(controller.localHash?.sha256).toBe(HASH_B);
-		expect('reputation' in controller.analysisState).toBe(false);
+			client?.resolve(0, notFoundResponse('mock-A'));
+			await settle();
+			expect(controller.analysisState.status).toBe('local_ready');
+			expect(controller.localHash?.sha256).toBe(hashB);
+			expect('reputation' in controller.analysisState).toBe(false);
 
-		controller.requestReputation();
-		controller.approveConsent();
-		expect(client?.calls).toHaveLength(2);
-		expect(client?.calls[1].sha256).toBe(HASH_B);
-		client?.resolve(1, notFoundResponse('mock-B'));
-		await settle();
-		expect(controller.analysisState).toMatchObject({
-			status: 'completed',
-			result: { sha256: HASH_B },
-			reputation: { provider: 'mock-B' }
-		});
-		controller.destroy();
-	});
+			controller.requestReputation();
+			controller.approveConsent(consentA);
+			expect(controller.analysisState.status).toBe('awaiting_consent');
+			expect(client?.calls).toHaveLength(1);
+			controller.approveConsent(controller.pendingConsent);
+			expect(client?.calls).toHaveLength(2);
+			expect(client?.calls[1].sha256).toBe(hashB);
+			client?.resolve(1, notFoundResponse('mock-B'));
+			await settle();
+			expect(controller.analysisState).toMatchObject({
+				status: 'completed',
+				result: { sha256: hashB },
+				reputation: { provider: 'mock-B' }
+			});
+			controller.destroy();
+		}
+	);
 
-	it('tanpa client, persetujuan tidak mengirim data dan kembali ke hasil lokal', () => {
+	it('tanpa client, hasil lokal tetap tersedia tanpa membuka dialog', () => {
 		const { controller } = readyController({ client: null });
 		controller.requestReputation();
-		expect(controller.analysisState.status).toBe('awaiting_consent');
+		expect(controller.pendingConsent).toBeNull();
 		controller.approveConsent();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
@@ -311,6 +329,63 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(controller.toast?.message).toBe('Pemeriksaan reputasi online belum tersedia.');
 		controller.destroy();
 	});
+
+	it.each([null, { id: ' ', name: 'Penyedia' }, { id: 'mock', name: ' ' }])(
+		'tujuan tidak tersedia atau tidak valid: %j',
+		(provider) => {
+			const client = new MockReputationClient();
+			client.provider = provider;
+			const { controller } = readyController({ client });
+			controller.requestReputation();
+			expect(controller.pendingConsent).toBeNull();
+			expect(controller.riskAssessment?.coverage).toBe('local_only');
+			expect(client.calls).toHaveLength(0);
+			controller.destroy();
+		}
+	);
+
+	it.each([
+		null,
+		{ id: 'lain', name: 'Penyedia pengujian' },
+		{ id: 'mock', name: 'Nama berbeda' }
+	] satisfies Array<ReputationProvider | null>)(
+		'perubahan tujuan %j memerlukan dialog dan persetujuan baru',
+		(provider) => {
+			const client = new MockReputationClient();
+			const { controller } = readyController({ client });
+			controller.requestReputation();
+			const oldConsent = controller.pendingConsent;
+			client.provider = provider;
+			expect(oldConsent?.provider).toEqual(MOCK_PROVIDER);
+			controller.approveConsent(oldConsent);
+			expect(controller.pendingConsent).toBeNull();
+			expect(client.calls).toHaveLength(0);
+
+			client.provider = provider ?? { id: 'baru', name: 'Penyedia baru' };
+			controller.requestReputation();
+			expect(controller.pendingConsent?.provider).toEqual(client.provider);
+			controller.approveConsent(oldConsent);
+			expect(client.calls).toHaveLength(0);
+			controller.approveConsent(controller.pendingConsent);
+			expect(client.calls).toHaveLength(1);
+			controller.destroy();
+		}
+	);
+
+	it.each(['', 'a'.repeat(63), 'a'.repeat(65), ` ${HASH_A}`, 'z'.repeat(64), null, undefined])(
+		'hasil dengan SHA-256 tidak valid (%s) tidak dapat memulai lookup',
+		(sha256) => {
+			const { controller, client } = readyController();
+			const state = controller.analysisState;
+			if (state.status !== 'local_ready') throw new Error('Hasil lokal belum tersedia.');
+			Object.assign(state.result, { sha256 });
+			controller.requestReputation();
+			controller.approveConsent();
+			expect(controller.pendingConsent).toBeNull();
+			expect(client?.calls).toHaveLength(0);
+			controller.destroy();
+		}
+	);
 
 	it('respons tidak valid dan error sinkron dari client menjadi partial', async () => {
 		const invalid = readyController();
@@ -333,6 +408,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 			}
 		});
 		const throwingClient = {
+			provider: MOCK_PROVIDER,
 			lookup(): Promise<never> {
 				throw new Error('jaringan putus');
 			}
@@ -364,10 +440,12 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 			code: 'unavailable',
 			message: createReputationFailure('unavailable').message
 		});
-		expect(reputationFailureFromError({ code: 'network', message: 'Koneksi terputus' })).toEqual({
-			code: 'network',
-			message: 'Koneksi terputus'
-		});
+		expect(
+			reputationFailureFromError({ code: 'network', message: `dokumen.txt ${HASH_A}` })
+		).toEqual(createReputationFailure('network'));
+		expect(reputationFailureFromError({ code: 'toString', message: HASH_A })).toEqual(
+			createReputationFailure('unavailable')
+		);
 		expect(createReputationFailure('invalid_response').message).toContain(
 			'Respons pemeriksaan reputasi tidak valid'
 		);

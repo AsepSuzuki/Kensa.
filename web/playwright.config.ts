@@ -22,12 +22,22 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'] }
 		}
 	],
-	webServer: process.env.PLAYWRIGHT_BASE_URL
-		? undefined
-		: {
-				command: 'npm run build >/dev/null 2>&1 && PORT=4173 HOST=127.0.0.1 node build',
-				url: 'http://127.0.0.1:4173',
-				reuseExistingServer: false,
-				timeout: 180_000
-			}
+	webServer: [
+		...(process.env.PLAYWRIGHT_BASE_URL
+			? []
+			: [
+					{
+						command: 'npm run build >/dev/null 2>&1 && PORT=4173 HOST=127.0.0.1 node build',
+						url: 'http://127.0.0.1:4173',
+						reuseExistingServer: false,
+						timeout: 180_000
+					}
+				]),
+		{
+			command:
+				'vite --config tests/fixtures/consent/vite.config.ts --host 127.0.0.1 --port 4174 --strictPort',
+			url: 'http://127.0.0.1:4174/tests/fixtures/consent/index.html',
+			reuseExistingServer: false
+		}
+	]
 });

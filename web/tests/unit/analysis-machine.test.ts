@@ -9,11 +9,14 @@ import type { AnalysisEvent } from '$lib/state/analysis/events';
 import { ANALYSIS_STATUSES, hasAnalysisFile, type AnalysisState } from '$lib/state/analysis/types';
 import type { LocalAnalysisError } from '$lib/analysis/types';
 import { HASH_A, HASH_B, makeResult } from '../fixtures/fake-worker';
+import { MOCK_PROVIDER } from '../fixtures/mock-reputation';
 
 const FILE = new File(['abc'], 'dokumen.txt', { type: 'text/plain' });
 const METADATA = { name: 'dokumen.txt', sizeBytes: 3, declaredType: 'text/plain' };
 const RESULT_A = makeResult(HASH_A);
 const RESULT_B = makeResult(HASH_B);
+const REQUEST = { type: 'REQUEST_REPUTATION', provider: MOCK_PROVIDER } as const;
+const RETRY = { type: 'RETRY_REPUTATION', provider: MOCK_PROVIDER } as const;
 const ERROR_READ: LocalAnalysisError = {
 	code: 'file_read',
 	message: 'Sebagian isi file tidak dapat dibaca.'
@@ -43,7 +46,7 @@ function localReadyState(analysisId = 'analysis-001'): AnalysisState {
 }
 
 function awaitingConsentState(analysisId = 'analysis-001'): AnalysisState {
-	return transition(localReadyState(analysisId), { type: 'REQUEST_REPUTATION' });
+	return transition(localReadyState(analysisId), REQUEST);
 }
 
 function checkingState(analysisId = 'analysis-001', requestId = 'reputation-001'): AnalysisState {
@@ -292,8 +295,8 @@ describe('Analysis State Machine', () => {
 		expect(ready).toMatchObject({ status: 'local_ready', result: RESULT_A });
 		expect('file' in ready).toBe(false);
 
-		const awaiting = transition(ready, { type: 'REQUEST_REPUTATION' });
-		expect(awaiting.status).toBe('awaiting_consent');
+		const awaiting = transition(ready, REQUEST);
+		expect(awaiting).toMatchObject({ status: 'awaiting_consent', provider: MOCK_PROVIDER });
 		expect(transition(awaiting, { type: 'DECLINE_CONSENT' })).toMatchObject({
 			status: 'local_ready',
 			analysisId: 'analysis-001'
@@ -322,7 +325,7 @@ describe('Analysis State Machine', () => {
 			reputation: { provider: 'mock' },
 			result: RESULT_A
 		});
-		expect(transition(completed, { type: 'REQUEST_REPUTATION' })).toBe(completed);
+		expect(transition(completed, REQUEST)).toBe(completed);
 
 		const failed = transition(checking, {
 			type: 'REPUTATION_TIMEOUT',
@@ -334,7 +337,7 @@ describe('Analysis State Machine', () => {
 			error: { code: 'timeout' },
 			result: RESULT_A
 		});
-		const retry = transition(failed, { type: 'RETRY_REPUTATION' });
+		const retry = transition(failed, RETRY);
 		expect(retry).toMatchObject({ status: 'awaiting_consent', analysisId: 'analysis-001' });
 		expect(transition(failed, { type: 'USE_LOCAL_RESULT' })).toMatchObject({
 			status: 'local_ready',
@@ -354,12 +357,12 @@ describe('Analysis State Machine', () => {
 					{ type: 'VALIDATION_SUCCEEDED' },
 					{ type: 'VALIDATION_REJECTED' },
 					{ type: 'START_ANALYSIS' },
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'DECLINE_CONSENT' },
 					{ type: 'DISMISS_CONSENT' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'CANCEL' }
 				]
@@ -369,7 +372,7 @@ describe('Analysis State Machine', () => {
 				events: [
 					{ type: 'VALIDATION_STARTED' },
 					{ type: 'START_ANALYSIS' },
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'CANCEL' }
 				]
 			},
@@ -377,9 +380,9 @@ describe('Analysis State Machine', () => {
 				state: selectedState(true),
 				events: [
 					{ type: 'VALIDATION_REJECTED' },
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'CANCEL' }
 				]
@@ -387,10 +390,10 @@ describe('Analysis State Machine', () => {
 			{
 				state: analyzingState(),
 				events: [
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'VALIDATION_STARTED' }
 				]
@@ -401,7 +404,7 @@ describe('Analysis State Machine', () => {
 					{ type: 'START_ANALYSIS' },
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'CANCEL' }
 				]
@@ -411,7 +414,7 @@ describe('Analysis State Machine', () => {
 				events: [
 					{ type: 'START_ANALYSIS' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'CANCEL' },
 					{
@@ -433,18 +436,18 @@ describe('Analysis State Machine', () => {
 					},
 					{ type: 'LOCAL_SUCCEEDED', analysisId: 'analysis-001', result: RESULT_B },
 					{ type: 'LOCAL_FAILED', analysisId: 'analysis-001', error: ERROR_READ },
-					{ type: 'REQUEST_REPUTATION' },
-					{ type: 'RETRY_REPUTATION' },
+					REQUEST,
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' }
 				]
 			},
 			{
 				state: completedState(),
 				events: [
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'START_ANALYSIS' },
 					{ type: 'CANCEL' }
@@ -453,7 +456,7 @@ describe('Analysis State Machine', () => {
 			{
 				state: partialState(),
 				events: [
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'START_ANALYSIS' },
 					{ type: 'LOCAL_SUCCEEDED', analysisId: 'analysis-001', result: RESULT_B },
@@ -464,9 +467,9 @@ describe('Analysis State Machine', () => {
 				state: failedState(),
 				events: [
 					{ type: 'START_ANALYSIS' },
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{ type: 'LOCAL_SUCCEEDED', analysisId: 'analysis-001', result: RESULT_B },
 					{ type: 'CANCEL' }
@@ -476,10 +479,10 @@ describe('Analysis State Machine', () => {
 				state: transition(analyzingState(), { type: 'CANCEL' }),
 				events: [
 					{ type: 'START_ANALYSIS' },
-					{ type: 'REQUEST_REPUTATION' },
+					REQUEST,
 					{ type: 'APPROVE_CONSENT', requestId: 'reputation-009' },
 					{ type: 'RETRY_LOCAL', analysisId: 'analysis-009' },
-					{ type: 'RETRY_REPUTATION' },
+					RETRY,
 					{ type: 'USE_LOCAL_RESULT' },
 					{
 						type: 'LOCAL_SUCCEEDED',
@@ -503,10 +506,8 @@ describe('Analysis State Machine', () => {
 
 	it('mengabaikan event duplikat dan hasil terminal ganda', () => {
 		const ready = localReadyState();
-		expect(transition(ready, { type: 'REQUEST_REPUTATION' })).toEqual(awaitingConsentState());
-		expect(transition(awaitingConsentState(), { type: 'REQUEST_REPUTATION' })).toEqual(
-			awaitingConsentState()
-		);
+		expect(transition(ready, REQUEST)).toEqual(awaitingConsentState());
+		expect(transition(awaitingConsentState(), REQUEST)).toEqual(awaitingConsentState());
 
 		const completed = completedState();
 		expect(
