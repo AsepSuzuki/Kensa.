@@ -20,13 +20,18 @@ import type {
 import { validateFileSelection } from '$lib/utils/format';
 import { transition } from './analysis/machine';
 import type { AnalysisEvent } from './analysis/events';
-import type { AnalysisState } from './analysis/types';
+import type { AnalysisState, AwaitingConsentAnalysisState } from './analysis/types';
 import { INITIAL_ANALYSIS_STATE, hasAnalysisResult } from './analysis/types';
-import { DEFAULT_REPUTATION_TIMEOUT_MS, type ReputationClient } from './analysis/reputation';
+import {
+	DEFAULT_REPUTATION_TIMEOUT_MS,
+	type ReputationClient,
+	type ReputationProvider
+} from './analysis/reputation';
 import { ReputationSession, formatProcessId } from './analysis/lifecycle';
 
 const DEFAULT_SCENARIO: ScenarioId = 'suspicious';
 const DEFAULT_SIM_SCENARIO: ScenarioId = 'sim-eicar';
+const REPUTATION_UNAVAILABLE = 'Pemeriksaan reputasi online belum tersedia.';
 
 type ProgressPhase = 'idle' | 'running' | 'paused' | 'done' | 'error';
 
@@ -217,7 +222,19 @@ export class KensaController {
 
 	isAnalyzing = $derived(this.screen === 'progress' && this.progressPhase === 'running');
 
-	isAwaitingConsent = $derived(this.analysisState.status === 'awaiting_consent');
+	pendingConsent = $derived(
+		this.analysisState.status === 'awaiting_consent' ? this.analysisState : null
+	);
+
+	isAwaitingConsent = $derived(this.pendingConsent !== null);
+
+	offersReputation = $derived.by(() => {
+		const state = this.analysisState;
+		return (
+			(state.status === 'local_ready' || state.status === 'awaiting_consent') &&
+			this.reputationTarget(state.result) !== null
+		);
+	});
 
 	isCheckingReputation = $derived(this.analysisState.status === 'checking_reputation');
 
@@ -225,11 +242,6 @@ export class KensaController {
 		const state = this.analysisState;
 		if (state.status !== 'partial') return null;
 		return { metadata: state.metadata, result: state.result, error: state.error };
-	});
-
-	consentHash = $derived.by(() => {
-		if (hasAnalysisResult(this.analysisState)) return this.analysisState.result.sha256;
-		return this.scenario.file.hash;
 	});
 
 	canRetryLocal = $derived(
@@ -628,54 +640,67 @@ export class KensaController {
 			this.requestReputation();
 			return;
 		}
-		if (this.scenario.simulation) return;
+		if (!this.preview || this.analysisState.status !== 'idle' || this.isSimulation) return;
 		this.stopPreviewTimer();
 		this.screen = 'consent';
 	}
 
 	requestReputation() {
-		if (this.analysisState.status !== 'local_ready') return;
-		this.dispatch({ type: 'REQUEST_REPUTATION' });
-	}
-
-	declineConsent() {
-		if (this.analysisState.status === 'awaiting_consent') {
-			this.dispatch({ type: 'DECLINE_CONSENT' });
-			this.screen = 'details';
-			return;
-		}
-		if (this.screen === 'consent') this.screen = 'report';
-	}
-
-	approveConsent() {
-		if (this.analysisState.status === 'awaiting_consent') {
-			this.startReputationLookup();
-			return;
-		}
-		if (this.screen !== 'consent') return;
-		this.screen = 'report';
-		this.showToast(
-			'Pratinjau: persetujuan dicatat, tetapi tidak ada SHA-256 yang dikirim.',
-			'success'
-		);
-	}
-
-	dismissConsent() {
-		if (this.analysisState.status === 'awaiting_consent') {
-			this.dispatch({ type: 'DISMISS_CONSENT' });
-			this.screen = 'details';
-			return;
-		}
-		if (this.screen === 'consent') this.screen = 'report';
-	}
-
-	private startReputationLookup(): void {
 		const state = this.analysisState;
-		if (state.status !== 'awaiting_consent') return;
-		if (!this.reputationClient) {
-			this.showToast('Pemeriksaan reputasi online belum tersedia.', 'error');
-			this.dispatch({ type: 'DISMISS_CONSENT' });
-			this.screen = 'details';
+		if (state.status !== 'local_ready') return;
+		const provider = this.reputationTarget(state.result);
+		if (!provider) {
+			this.showToast(REPUTATION_UNAVAILABLE, 'error');
+			return;
+		}
+		this.dispatch({ type: 'REQUEST_REPUTATION', provider });
+	}
+
+	declineConsent(consent = this.pendingConsent) {
+		if (!consent || this.analysisState !== consent) return;
+		this.dispatch({ type: 'DECLINE_CONSENT' });
+		this.screen = 'details';
+	}
+
+	approveConsent(consent = this.pendingConsent) {
+		if (!consent || this.analysisState !== consent) return;
+		this.startReputationLookup(consent);
+	}
+
+	dismissConsent(consent = this.pendingConsent) {
+		if (!consent || this.analysisState !== consent) return;
+		this.dispatch({ type: 'DISMISS_CONSENT' });
+		this.screen = 'details';
+	}
+
+	closePreviewConsent() {
+		if (this.preview && this.screen === 'consent' && this.analysisState.status === 'idle') {
+			this.screen = 'report';
+			this.syncPreviewUrl();
+		}
+	}
+
+	private reputationTarget(result: LocalAnalysisResult): ReputationProvider | null {
+		if (typeof result.sha256 !== 'string' || !isSha256Hex(result.sha256)) return null;
+		const provider = this.reputationClient?.provider;
+		const id = typeof provider?.id === 'string' ? provider.id.trim() : '';
+		const name = typeof provider?.name === 'string' ? provider.name.trim() : '';
+		return id && name ? { id, name } : null;
+	}
+
+	private startReputationLookup(state: AwaitingConsentAnalysisState): void {
+		const provider = this.reputationTarget(state.result);
+		if (!provider || !this.reputationClient) {
+			this.dismissConsent(state);
+			this.showToast(REPUTATION_UNAVAILABLE, 'error');
+			return;
+		}
+		if (provider.id !== state.provider.id || provider.name !== state.provider.name) {
+			this.dismissConsent(state);
+			this.showToast(
+				'Penyedia reputasi berubah. Minta pemeriksaan lagi untuk melanjutkan.',
+				'error'
+			);
 			return;
 		}
 
@@ -761,9 +786,15 @@ export class KensaController {
 	}
 
 	retryReputation() {
-		if (this.analysisState.status === 'partial') {
+		const state = this.analysisState;
+		if (state.status === 'partial') {
+			const provider = this.reputationTarget(state.result);
+			if (!provider) {
+				this.showToast(REPUTATION_UNAVAILABLE, 'error');
+				return;
+			}
 			this.cleanupActiveProcess();
-			this.dispatch({ type: 'RETRY_REPUTATION' });
+			this.dispatch({ type: 'RETRY_REPUTATION', provider });
 			this.screen = 'details';
 			return;
 		}

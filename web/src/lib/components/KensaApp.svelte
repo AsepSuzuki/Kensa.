@@ -23,6 +23,50 @@
 	let { app, previewBar = false }: { app: KensaController; previewBar?: boolean } = $props();
 
 	let lastScreen = untrack(() => app.screen);
+	let consentTrigger: HTMLElement | null = null;
+
+	function openConsent(event: MouseEvent, open: () => void) {
+		open();
+		if (app.pendingConsent || app.screen === 'consent') {
+			consentTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+		}
+	}
+
+	function takeConsentTrigger() {
+		const trigger = consentTrigger;
+		consentTrigger = null;
+		return trigger;
+	}
+
+	const consentDialog = $derived.by(() => {
+		const consent = app.pendingConsent;
+		if (consent) {
+			return {
+				hash: consent.result.sha256,
+				providerName: consent.provider.name,
+				onDecline: () => app.declineConsent(consent),
+				onApprove: () => app.approveConsent(consent),
+				onDismiss: () => app.dismissConsent(consent)
+			};
+		}
+		if (
+			app.preview &&
+			app.screen === 'consent' &&
+			app.analysisState.status === 'idle' &&
+			!app.isSimulation
+		) {
+			const close = () => app.closePreviewConsent();
+			return {
+				hash: app.scenario.file.hash,
+				providerName: 'Penyedia pengujian',
+				preview: true,
+				onDecline: close,
+				onApprove: close,
+				onDismiss: close
+			};
+		}
+		return null;
+	});
 
 	onMount(() => {
 		if (app.preview) app.applyPreviewQuery(window.location.search);
@@ -34,6 +78,7 @@
 		const current = app.screen;
 		if (current === lastScreen) return;
 		lastScreen = current;
+		if (current === 'consent' || app.pendingConsent) return;
 		document.getElementById('konten')?.focus({ preventScroll: true });
 	});
 
@@ -106,7 +151,7 @@
 			onCopy={copy}
 			onDetails={() => app.openDetails()}
 			onDetection={() => app.openDetection()}
-			onConsent={() => app.openConsent()}
+			onConsent={(event) => openConsent(event, () => app.openConsent())}
 			onNewFile={() => app.newFile()}
 			onClear={() => app.clearResults()}
 			onToggleApk={(value) => app.setApkPreview(value)}
@@ -119,6 +164,9 @@
 			onBack={() => app.backToReport()}
 			onNewFile={() => app.newFile()}
 			onClear={() => app.clearResults()}
+			onConsent={app.offersReputation
+				? (event) => openConsent(event, () => app.openConsent())
+				: undefined}
 			onToggleApk={(value) => app.setApkPreview(value)}
 			selection={app.selection}
 			localResult={app.localHash}
@@ -139,7 +187,7 @@
 				assessment={app.riskAssessment}
 				error={app.localPartial.error}
 				onCopy={copy}
-				onRetry={() => app.retryReputation()}
+				onRetry={(event) => openConsent(event, () => app.retryReputation())}
 				onLocal={() => app.useLocalResult()}
 				onClear={() => app.clearResults()}
 				onNewFile={() => app.newFile()}
@@ -179,15 +227,10 @@
 	{/if}
 </AppShell>
 
-{#if app.screen === 'consent' || app.isAwaitingConsent}
-	<ConsentDialog
-		scenario={app.scenario}
-		hash={app.consentHash}
-		onDecline={() => app.declineConsent()}
-		onApprove={() => app.approveConsent()}
-		onDismiss={() => app.dismissConsent()}
-		onClear={() => app.clearResults()}
-	/>
+{#if consentDialog}
+	{#key consentDialog}
+		<ConsentDialog details={consentDialog} takeTrigger={takeConsentTrigger} />
+	{/key}
 {/if}
 
 <Toast toast={app.toast} />

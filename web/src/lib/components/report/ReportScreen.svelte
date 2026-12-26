@@ -31,7 +31,7 @@
 		onCopy: (text: string) => void | Promise<boolean>;
 		onDetails: () => void;
 		onDetection: () => void;
-		onConsent: () => void;
+		onConsent: (event: MouseEvent) => void;
 		onNewFile: () => void;
 		onClear: () => void;
 		onToggleApk: (value: boolean) => void;

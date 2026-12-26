@@ -22,7 +22,8 @@
 		selection = null,
 		localResult = null,
 		assessment = null,
-		onClear
+		onClear,
+		onConsent
 	}: {
 		scenario: Scenario;
 		showApk: boolean;
@@ -34,6 +35,7 @@
 		localResult?: LocalAnalysisResult | null;
 		assessment?: RiskAssessment | null;
 		onClear?: () => void;
+		onConsent?: (event: MouseEvent) => void;
 	} = $props();
 
 	const pillTone: PillTone = $derived(
@@ -133,8 +135,12 @@
 		<Card flat>
 			<h2 class="card-title">Batasan versi ini</h2>
 			<p class="limitation">
-				Kensa menilai temuan dari struktur dasar dan nama file. Pemeriksaan reputasi online nyata
-				belum tersedia.
+				Kensa menilai temuan dari struktur dasar dan nama file.
+				{#if onConsent}
+					Pemeriksaan reputasi bersifat opsional dan memerlukan persetujuan.
+				{:else}
+					Pemeriksaan reputasi online nyata belum tersedia.
+				{/if}
 			</p>
 			<p class="type-small limitation-note">
 				Hash ini hanya sidik jari isi file. Hash tidak membuktikan file aman atau berbahaya, dan
@@ -143,6 +149,9 @@
 		</Card>
 
 		<div class="btnrow">
+			{#if onConsent}
+				<Button variant="ghost" onclick={onConsent}>Periksa reputasi online</Button>
+			{/if}
 			{#if onClear}
 				<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			{/if}

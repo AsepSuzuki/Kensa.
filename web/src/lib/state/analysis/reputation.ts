@@ -23,7 +23,14 @@ export interface ReputationResult {
 	data?: unknown;
 }
 
+export interface ReputationProvider {
+	id: string;
+	name: string;
+}
+
 export interface ReputationClient {
+	/** Tujuan yang diketahui sebelum lookup; null jika jalur tidak tersedia. */
+	readonly provider: ReputationProvider | null;
 	lookup(sha256: string, signal: AbortSignal): Promise<ReputationResult>;
 }
 
@@ -45,16 +52,13 @@ export function reputationFailureMessage(code: ReputationFailureCode): string {
 
 export function createReputationFailure(
 	code: ReputationFailureCode,
-	overrides: Partial<Omit<ReputationFailure, 'code'>> = {}
+	retryAfterSeconds?: number
 ): ReputationFailure {
-	const failure: ReputationFailure = {
+	return {
 		code,
-		message: overrides.message ?? FAILURE_MESSAGES[code]
+		message: FAILURE_MESSAGES[code],
+		...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds })
 	};
-	if (overrides.retryAfterSeconds !== undefined) {
-		failure.retryAfterSeconds = overrides.retryAfterSeconds;
-	}
-	return failure;
 }
 
 export function isReputationResult(value: unknown): value is ReputationResult {
@@ -63,10 +67,8 @@ export function isReputationResult(value: unknown): value is ReputationResult {
 	return typeof candidate.provider === 'string' && candidate.provider.trim().length > 0;
 }
 
-export function isReputationFailure(value: unknown): value is ReputationFailure {
-	if (typeof value !== 'object' || value === null) return false;
-	const candidate = value as Record<string, unknown>;
-	return typeof candidate.code === 'string' && typeof candidate.message === 'string';
+function isReputationFailureCode(value: unknown): value is ReputationFailureCode {
+	return typeof value === 'string' && Object.hasOwn(FAILURE_MESSAGES, value);
 }
 
 /**
@@ -74,18 +76,16 @@ export function isReputationFailure(value: unknown): value is ReputationFailure 
  * membocorkan detail internal ke pengguna.
  */
 export function reputationFailureFromError(error: unknown): ReputationFailure {
-	if (isReputationFailure(error)) return createReputationFailure(error.code, error);
 	if (typeof error === 'object' && error !== null) {
-		const candidate = error as Record<string, unknown>;
-		const retryAfter = candidate.retryAfterSeconds;
-		const code = candidate.code;
-		if (code === 'rate_limited' || code === 'timeout' || code === 'network') {
-			return createReputationFailure(code, {
-				retryAfterSeconds:
-					typeof retryAfter === 'number' && Number.isFinite(retryAfter) && retryAfter > 0
-						? Math.ceil(retryAfter)
-						: undefined
-			});
+		const { code, retryAfterSeconds } = error as Record<string, unknown>;
+		if (isReputationFailureCode(code)) {
+			const retryAfter =
+				typeof retryAfterSeconds === 'number' &&
+				Number.isFinite(retryAfterSeconds) &&
+				retryAfterSeconds > 0
+					? Math.ceil(retryAfterSeconds)
+					: undefined;
+			return createReputationFailure(code, retryAfter);
 		}
 	}
 	return createReputationFailure('unavailable');

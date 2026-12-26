@@ -151,13 +151,16 @@ export function transition(state: AnalysisState, event: AnalysisEvent): Analysis
 			};
 		}
 
-		case 'REQUEST_REPUTATION': {
-			if (state.status !== 'local_ready') return state;
+		case 'REQUEST_REPUTATION':
+		case 'RETRY_REPUTATION': {
+			const expectedStatus = event.type === 'REQUEST_REPUTATION' ? 'local_ready' : 'partial';
+			if (state.status !== expectedStatus) return state;
 			return {
 				status: 'awaiting_consent',
 				analysisId: state.analysisId,
 				metadata: state.metadata,
-				result: state.result
+				result: state.result,
+				provider: event.provider
 			};
 		}
 
@@ -220,16 +223,6 @@ export function transition(state: AnalysisState, event: AnalysisEvent): Analysis
 				metadata: state.metadata,
 				result: state.result,
 				error
-			};
-		}
-
-		case 'RETRY_REPUTATION': {
-			if (state.status !== 'partial') return state;
-			return {
-				status: 'awaiting_consent',
-				analysisId: state.analysisId,
-				metadata: state.metadata,
-				result: state.result
 			};
 		}
 

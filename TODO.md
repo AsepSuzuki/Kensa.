@@ -50,7 +50,7 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 | Identifikasi format file nyata | ✅ DONE | P0 |
 | Analysis state machine | 🟡 PARTIAL (simulasi) | P0 |
 | Risk assessment nyata | ⬜ TODO | P0 |
-| Privacy consent | 🟡 PARTIAL (UI saja) | P0 |
+| Privacy consent | ✅ DONE (jalur mock; Live nonaktif) | P0 |
 | Backend API (`/api/v1/*`) | ⬜ TODO | P0 |
 | Simulation mode | 🟡 PARTIAL (fixture UI) | P0 |
 | Security report | 🟡 PARTIAL (fixture UI) | P0 |
@@ -361,26 +361,29 @@ status sesuai matriks, terbukti oleh unit test.
 **Referensi:** FR-006, SEC-01–06 · **Prioritas:** P0 · **Ukuran:** M
 
 - [x] Tampilan dialog consent (native `<dialog>`, fokus awal, Escape)
-- [ ] Menampilkan nama provider tujuan yang sebenarnya ketika tersedia
-- [ ] Menampilkan SHA-256 file yang sedang diperiksa
-- [ ] Menjelaskan data yang dikirim (hanya SHA-256)
-- [ ] Menjelaskan data yang tetap lokal (isi file, nama file, metadata APK)
-- [ ] Menjelaskan risiko keterkaitan hash yang sudah dikenal provider
-- [ ] Menjelaskan akibat penolakan (laporan terbatas `local_only`)
-- [ ] Membatasi persetujuan untuk pemeriksaan yang sedang berjalan
-- [ ] Mengimplementasikan tindakan sesuai PRD:
-  - [ ] Lanjutkan pemeriksaan online
-  - [ ] Gunakan hasil lokal saja
-  - [ ] Batalkan
-- [ ] Mengembalikan fokus ke elemen pemicu setelah dialog ditutup
-- [ ] Memastikan penolakan tidak menghasilkan request apa pun
-- [ ] Memperbarui halaman Privasi (SCR-17) sesuai perilaku aktual
-- [ ] Memverifikasi perilaku melalui inspeksi jaringan (TC-018, TC-040)
+- [x] Menampilkan nama provider tujuan yang sebenarnya ketika tersedia
+- [x] Menampilkan SHA-256 file yang sedang diperiksa
+- [x] Menjelaskan data yang dikirim (hanya SHA-256)
+- [x] Menjelaskan data yang tetap lokal (isi file, nama file, metadata APK)
+- [x] Menjelaskan risiko keterkaitan hash yang sudah dikenal provider
+- [x] Menjelaskan akibat penolakan (laporan terbatas `local_only`)
+- [x] Membatasi persetujuan untuk pemeriksaan yang sedang berjalan
+- [x] Mengimplementasikan tindakan sesuai PRD:
+  - [x] Lanjutkan pemeriksaan online (mock pengujian)
+  - [x] Gunakan hasil lokal saja
+  - [x] Batalkan
+- [x] Mengembalikan fokus ke elemen pemicu setelah dialog ditutup
+- [x] Memastikan penolakan tidak menghasilkan request apa pun
+- [x] Memperbarui halaman Privasi (SCR-17) sesuai perilaku aktual
+- [x] Memverifikasi perilaku melalui inspeksi jaringan (TC-018, TC-040)
 
 **Test case:** TC-010, TC-018, TC-024, TC-040, TC-042
 
 **Kriteria selesai:** tidak ada isi file yang terkirim dan tidak ada hash yang
 terkirim tanpa persetujuan eksplisit.
+
+**Bukti Phase 07:** [arsitektur persetujuan](docs/phase-07-privacy-consent.md),
+[hasil uji dan pemetaan TC](docs/phase-07-test-results.md).
 
 ---
 

@@ -6,7 +6,7 @@ import type {
 } from '$lib/analysis/types';
 import type { SelectedFile } from '$lib/types';
 import type { ReputationReport } from '$lib/analysis/risk/reputation';
-import type { ReputationFailure } from './reputation';
+import type { ReputationFailure, ReputationProvider } from './reputation';
 
 /**
  * Semua kejadian yang dapat mengubah Analysis State Machine.
@@ -51,7 +51,7 @@ export type AnalysisEvent =
 			analysisId: string;
 			error?: LocalAnalysisError;
 	  }
-	| { type: 'REQUEST_REPUTATION' }
+	| { type: 'REQUEST_REPUTATION'; provider: ReputationProvider }
 	| { type: 'APPROVE_CONSENT'; requestId: string }
 	| { type: 'DECLINE_CONSENT' }
 	| { type: 'DISMISS_CONSENT' }
@@ -73,7 +73,7 @@ export type AnalysisEvent =
 			requestId: string;
 			error?: ReputationFailure;
 	  }
-	| { type: 'RETRY_REPUTATION' }
+	| { type: 'RETRY_REPUTATION'; provider: ReputationProvider }
 	| { type: 'USE_LOCAL_RESULT' }
 	| { type: 'CANCEL' }
 	| { type: 'CLEAR_RESULTS' }

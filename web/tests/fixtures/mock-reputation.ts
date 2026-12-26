@@ -1,4 +1,10 @@
-import type { ReputationClient, ReputationResult } from '$lib/state/analysis/reputation';
+import type {
+	ReputationClient,
+	ReputationProvider,
+	ReputationResult
+} from '$lib/state/analysis/reputation';
+
+export const MOCK_PROVIDER: ReputationProvider = { id: 'mock', name: 'Penyedia pengujian' };
 
 export function notFoundResponse(provider = 'mock'): ReputationResult {
 	return { provider, data: { status: 'unknown', source: 'simulation' } };
@@ -16,6 +22,7 @@ export interface PendingLookup {
  * dan setiap respons diselesaikan secara manual oleh test.
  */
 export class MockReputationClient implements ReputationClient {
+	provider: ReputationProvider | null = { ...MOCK_PROVIDER };
 	readonly calls: PendingLookup[] = [];
 
 	lookup(sha256: string, signal: AbortSignal): Promise<ReputationResult> {

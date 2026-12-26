@@ -219,10 +219,14 @@ test('Hapus hasil tersedia pada seluruh variasi laporan pratinjau dan kembali ke
 	];
 	for (const route of routes) {
 		await page.goto(route);
-		const scope = route.includes('layar=consent')
-			? page.getByRole('dialog')
-			: page.locator('#konten');
-		const clear = scope.getByRole('button', { name: 'Hapus hasil' });
+		if (route.includes('layar=consent')) {
+			const dialog = page.getByRole('dialog');
+			await expect(dialog.getByRole('button', { name: 'Hapus hasil' })).toHaveCount(0);
+			await dialog.getByRole('button', { name: 'Batalkan', exact: true }).click();
+			await expect(dialog).toBeHidden();
+			expect(page.url()).toContain('layar=report');
+		}
+		const clear = page.locator('#konten').getByRole('button', { name: 'Hapus hasil' });
 		await expect(clear, route).toBeVisible();
 		await clear.click();
 		await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
