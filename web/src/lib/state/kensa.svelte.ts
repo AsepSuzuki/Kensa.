@@ -17,12 +17,26 @@ import type {
 	LocalAnalysisStage
 } from '$lib/analysis/types';
 import { validateFileSelection } from '$lib/utils/format';
+import { transition } from './analysis/machine';
+import type { AnalysisEvent } from './analysis/events';
+import type { AnalysisState } from './analysis/types';
+import { INITIAL_ANALYSIS_STATE, hasAnalysisResult } from './analysis/types';
+import { DEFAULT_REPUTATION_TIMEOUT_MS, type ReputationClient } from './analysis/reputation';
+import { ReputationSession, formatProcessId } from './analysis/lifecycle';
 
 const DEFAULT_SCENARIO: ScenarioId = 'suspicious';
 const DEFAULT_SIM_SCENARIO: ScenarioId = 'sim-eicar';
 
+type ProgressPhase = 'idle' | 'running' | 'paused' | 'done' | 'error';
+
 function clearTimer(timer: ReturnType<typeof setTimeout> | ReturnType<typeof setInterval> | null) {
 	if (timer !== null) clearTimeout(timer);
+}
+
+export interface KensaControllerOptions {
+	analysisService?: LocalAnalysisService;
+	reputationClient?: ReputationClient | null;
+	reputationTimeoutMs?: number;
 }
 
 export class KensaController {
@@ -30,29 +44,38 @@ export class KensaController {
 	screen = $state<Screen>('scanner');
 	scenarioId = $state<ScenarioId>(DEFAULT_SCENARIO);
 	simScenarioId = $state<ScenarioId>(DEFAULT_SIM_SCENARIO);
-	selection = $state<FileSelection | null>(null);
+	/**
+	 * Satu sumber kebenaran untuk pemeriksaan file pengguna asli.
+	 * Jalur pratinjau QA (/pratinjau) memakai state terpisah di bawah.
+	 */
+	analysisState = $state.raw<AnalysisState>(INITIAL_ANALYSIS_STATE);
 	errorMessage = $state('');
-	progress = $state(0);
-	progressPhase = $state<'idle' | 'running' | 'paused' | 'done' | 'error'>('idle');
-	progressBytes = $state(0);
-	localStage = $state<LocalAnalysisStage>('preparing');
-	inspectedContainer = $state(false);
-	progressTotalBytes = $state(0);
-	localHash = $state<LocalAnalysisResult | null>(null);
-	localError = $state<LocalAnalysisError | null>(null);
 	showApkPreview = $state(false);
 	toast = $state<ToastState | null>(null);
 
-	private progressTimer: ReturnType<typeof setInterval> | null = null;
-	private toastTimer: ReturnType<typeof setTimeout> | null = null;
-	private runToken = 0;
-	private toastCounter = 0;
-	private readyForFocus = false;
-	private readonly analysisService: LocalAnalysisService;
+	// State khusus pratinjau QA; tidak pernah dipakai untuk file pengguna asli.
+	private fixtureSelection = $state<FileSelection | null>(null);
+	private previewProgress = $state(0);
+	private previewPhase = $state<ProgressPhase>('idle');
+	private previewStage = $state<LocalAnalysisStage>('preparing');
+	private previewInspectedContainer = $state(false);
 
-	constructor(preview = false, options: { analysisService?: LocalAnalysisService } = {}) {
+	private previewTimer: ReturnType<typeof setInterval> | null = null;
+	private toastTimer: ReturnType<typeof setTimeout> | null = null;
+	private previewRunToken = 0;
+	private analysisCounter = 0;
+	private reputationCounter = 0;
+	private toastCounter = 0;
+	private readonly analysisService: LocalAnalysisService;
+	private readonly reputationClient: ReputationClient | null;
+	private readonly reputationTimeoutMs: number;
+	private readonly reputationSession = new ReputationSession();
+
+	constructor(preview = false, options: KensaControllerOptions = {}) {
 		this.preview = preview;
 		this.analysisService = options.analysisService ?? new LocalAnalysisService();
+		this.reputationClient = options.reputationClient ?? null;
+		this.reputationTimeoutMs = options.reputationTimeoutMs ?? DEFAULT_REPUTATION_TIMEOUT_MS;
 	}
 
 	scenario = $derived.by(() => {
@@ -63,14 +86,138 @@ export class KensaController {
 
 	isSimulation = $derived(this.screen === 'simulation' || Boolean(this.scenario.simulation));
 
+	private localSelection = $derived.by((): FileSelection | null => {
+		const state = this.analysisState;
+		if (state.status === 'idle' || state.status === 'cancelled') return null;
+		return {
+			source: 'local',
+			file: 'file' in state ? state.file : null,
+			metadata: state.metadata
+		};
+	});
+
+	selection = $derived<FileSelection | null>(this.localSelection ?? this.fixtureSelection);
+
 	selectedFile = $derived<SelectedFile | null>(this.selection?.metadata ?? null);
 
 	isLocalSelection = $derived(this.selection?.source === 'local');
 
+	private usePreviewProgress = $derived(
+		this.fixtureSelection !== null ||
+			(this.analysisState.status === 'idle' && this.screen === 'progress')
+	);
+
+	private actualProgress = $derived.by(() => {
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'failed') {
+			return state.progress.percent;
+		}
+		if (hasAnalysisResult(state)) return 100;
+		return 0;
+	});
+
+	progress = $derived(this.usePreviewProgress ? this.previewProgress : this.actualProgress);
+
+	private actualProgressPhase = $derived.by((): ProgressPhase => {
+		const state = this.analysisState;
+		switch (state.status) {
+			case 'analyzing':
+			case 'checking_reputation':
+				return 'running';
+			case 'local_ready':
+			case 'awaiting_consent':
+			case 'completed':
+			case 'partial':
+				return 'done';
+			case 'failed':
+				return 'error';
+			default:
+				return 'idle';
+		}
+	});
+
+	progressPhase = $derived(this.usePreviewProgress ? this.previewPhase : this.actualProgressPhase);
+
+	progressBytes = $derived.by(() => {
+		if (this.usePreviewProgress) return 0;
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'failed') {
+			return state.progress.bytesProcessed;
+		}
+		if (hasAnalysisResult(state)) return state.result.bytesProcessed;
+		return 0;
+	});
+
+	progressTotalBytes = $derived.by(() => {
+		if (this.usePreviewProgress) return 0;
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'failed') {
+			return state.progress.totalBytes;
+		}
+		if (hasAnalysisResult(state)) return state.result.totalBytes;
+		return 0;
+	});
+
+	localStage = $derived.by((): LocalAnalysisStage => {
+		if (this.usePreviewProgress) return this.previewStage;
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'failed') return state.stage;
+		return 'preparing';
+	});
+
+	inspectedContainer = $derived.by(() => {
+		if (this.usePreviewProgress) return this.previewInspectedContainer;
+		const state = this.analysisState;
+		return state.status === 'analyzing' || state.status === 'failed'
+			? state.inspectedContainer
+			: false;
+	});
+
+	localHash = $derived<LocalAnalysisResult | null>(
+		this.usePreviewProgress
+			? null
+			: hasAnalysisResult(this.analysisState)
+				? this.analysisState.result
+				: null
+	);
+
+	localError = $derived<LocalAnalysisError | null>(
+		this.usePreviewProgress
+			? null
+			: this.analysisState.status === 'failed'
+				? this.analysisState.error
+				: null
+	);
+
 	isAnalyzing = $derived(this.screen === 'progress' && this.progressPhase === 'running');
 
+	isAwaitingConsent = $derived(this.analysisState.status === 'awaiting_consent');
+
+	isCheckingReputation = $derived(this.analysisState.status === 'checking_reputation');
+
+	localPartial = $derived.by(() => {
+		const state = this.analysisState;
+		if (state.status !== 'partial') return null;
+		return { metadata: state.metadata, result: state.result, error: state.error };
+	});
+
+	consentHash = $derived.by(() => {
+		if (hasAnalysisResult(this.analysisState)) return this.analysisState.result.sha256;
+		return this.scenario.file.hash;
+	});
+
 	canRetryLocal = $derived(
-		this.selection?.source === 'local' && this.selection.file !== null && this.screen === 'progress'
+		!this.usePreviewProgress &&
+			this.analysisState.status === 'failed' &&
+			this.analysisState.file !== null &&
+			this.analysisState.error.code !== 'unsupported' &&
+			this.screen === 'progress'
+	);
+
+	localErrorCode = $derived(
+		!this.usePreviewProgress && this.analysisState.status === 'failed'
+			? this.analysisState.error.code
+			: null
 	);
 
 	wideContent = $derived(
@@ -88,6 +235,15 @@ export class KensaController {
 	isScannerLayout = $derived(this.screen === 'scanner');
 
 	modeBadge = $derived.by(() => {
+		if (this.analysisState.status !== 'idle' && this.analysisState.status !== 'cancelled') {
+			if (
+				this.analysisState.status === 'completed' ||
+				this.analysisState.status === 'checking_reputation'
+			) {
+				return 'local-reputation' as const;
+			}
+			return 'local' as const;
+		}
 		if (this.screen === 'error') return 'offline' as const;
 		if (this.screen === 'simulation' || this.scenario.simulation) return 'simulation' as const;
 		if (
@@ -119,94 +275,104 @@ export class KensaController {
 		return 'alert' as const;
 	});
 
-	// ---------- Lifecycle engine lokal ----------
-	private resetLocalAnalysisState() {
-		this.analysisService.cancel();
-		this.localStage = 'preparing';
-		this.inspectedContainer = false;
-		this.progressBytes = 0;
-		this.progressTotalBytes = 0;
-		this.progress = 0;
-		this.progressPhase = 'idle';
-		this.localHash = null;
-		this.localError = null;
+	// ---------- Lifecycle & cleanup ----------
+
+	private nextAnalysisId(): string {
+		this.analysisCounter += 1;
+		return formatProcessId('analysis', this.analysisCounter);
 	}
 
-	private releaseLocalFile() {
-		if (this.selection?.source === 'local' && this.selection.file !== null) {
-			this.selection = {
-				source: 'local',
-				file: null,
-				metadata: this.selection.metadata
-			};
+	private nextRequestId(): string {
+		this.reputationCounter += 1;
+		return formatProcessId('reputation', this.reputationCounter);
+	}
+
+	private dispatch(event: AnalysisEvent): void {
+		this.analysisState = transition(this.analysisState, event);
+	}
+
+	private cleanupActiveProcess(): void {
+		this.analysisService.cancel();
+		this.reputationSession.cancel();
+	}
+
+	private stopPreviewTimer(): void {
+		if (this.previewTimer !== null) {
+			clearInterval(this.previewTimer);
+			this.previewTimer = null;
 		}
+		this.previewRunToken += 1;
+	}
+
+	private resetPreviewState(): void {
+		this.stopPreviewTimer();
+		this.fixtureSelection = null;
+		this.previewProgress = 0;
+		this.previewPhase = 'idle';
+		this.previewStage = 'preparing';
+		this.previewInspectedContainer = false;
+	}
+
+	private resetAllAnalysis(): void {
+		this.cleanupActiveProcess();
+		this.resetPreviewState();
+		if (this.analysisState.status !== 'idle') {
+			this.analysisState = transition(this.analysisState, { type: 'CLEAR_RESULTS' });
+		}
+		this.errorMessage = '';
+	}
+
+	private clearToast(): void {
+		clearTimer(this.toastTimer);
+		this.toastTimer = null;
+		this.toast = null;
 	}
 
 	// ---------- Navigasi / alur ----------
-	private stopProgressTimer() {
-		if (this.progressTimer !== null) {
-			clearInterval(this.progressTimer);
-			this.progressTimer = null;
-		}
-		this.runToken += 1;
-	}
 
 	goScanner() {
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
+		this.resetAllAnalysis();
+		this.clearToast();
 		this.screen = 'scanner';
-		this.selection = null;
-		this.errorMessage = '';
-		this.progress = 0;
-		this.progressPhase = 'idle';
 	}
 
 	goPrivacy() {
-		this.resetLocalAnalysisState();
-		this.selection = null;
-		this.stopProgressTimer();
+		this.resetAllAnalysis();
+		this.clearToast();
 		this.screen = 'privacy';
 	}
 
 	acceptFiles(files: File[]) {
-		clearTimer(this.toastTimer);
-		this.toastTimer = null;
-		this.toast = null;
+		this.clearToast();
 		const result = validateFileSelection(files);
 		if (!result.ok) {
-			this.resetLocalAnalysisState();
-			this.selection = null;
-			this.stopProgressTimer();
-			this.progress = 0;
-			this.progressPhase = 'idle';
+			this.resetAllAnalysis();
 			this.errorMessage = result.message;
 			this.screen = 'scanner';
 			return;
 		}
 
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		this.errorMessage = '';
-		this.progress = 0;
-		this.progressPhase = 'idle';
-		this.selection = {
-			source: 'local',
-			file: files[0],
+		this.resetAllAnalysis();
+		const file = files[0];
+		let next = transition(this.analysisState, {
+			type: 'FILE_SELECTED',
+			analysisId: this.nextAnalysisId(),
+			file,
 			metadata: result.file
-		};
+		});
+		next = transition(next, { type: 'VALIDATION_STARTED' });
+		next = transition(next, { type: 'VALIDATION_SUCCEEDED' });
+		this.analysisState = next;
 		this.screen = 'selected';
 	}
 
 	selectFixture(id: ScenarioId) {
 		const scenario = getScenario(id);
 		if (!scenario || scenario.simulation || !this.preview) return;
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
+		this.clearToast();
+		this.resetAllAnalysis();
 		this.scenarioId = id;
-		this.errorMessage = '';
-		this.progress = 0;
-		this.progressPhase = 'idle';
-		this.selection = {
+		this.fixtureSelection = {
 			source: 'fixture',
 			scenarioId: id,
 			metadata: {
@@ -223,151 +389,242 @@ export class KensaController {
 	}
 
 	startAnalysis() {
-		if (this.selection?.source === 'local') {
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'checking_reputation') return;
+		if (state.status === 'selected') {
 			this.startLocalAnalysis();
 			return;
 		}
+		if (state.status === 'failed') {
+			this.retryLocalAnalysis();
+			return;
+		}
+		if (state.status === 'validating') return;
+		if (state.status === 'local_ready' || state.status === 'awaiting_consent') return;
+		if (state.status === 'completed' || state.status === 'partial') return;
 
 		if (!this.preview && !this.selection) {
 			this.goScanner();
 			return;
 		}
 
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		const token = this.runToken;
+		// Jalur pratinjau QA (fixture): progres tiruan terisolasi dari Worker.
+		this.cleanupActiveProcess();
+		if (this.analysisState.status !== 'idle' && this.analysisState.status !== 'cancelled') {
+			this.analysisState = transition(this.analysisState, { type: 'CLEAR_RESULTS' });
+		}
+		this.stopPreviewTimer();
+		this.previewProgress = 0;
+		this.previewPhase = 'running';
+		this.previewStage = 'preparing';
+		this.previewInspectedContainer = false;
 		this.errorMessage = '';
-		this.progress = 0;
-		this.progressPhase = 'running';
 		this.screen = 'progress';
 
-		this.progressTimer = setInterval(() => {
-			if (token !== this.runToken) {
-				this.stopProgressTimer();
+		const token = this.previewRunToken;
+		this.previewTimer = setInterval(() => {
+			if (token !== this.previewRunToken) {
+				this.stopPreviewTimer();
 				return;
 			}
 
-			const next = Math.min(100, this.progress + 2);
-			this.progress = next;
+			const next = Math.min(100, this.previewProgress + 2);
+			this.previewProgress = next;
 
 			if (next >= 100) {
-				this.stopProgressTimer();
-				this.progressPhase = 'done';
+				this.stopPreviewTimer();
+				this.previewPhase = 'done';
 				this.screen = 'report';
 			}
 		}, 50);
 	}
 
 	private startLocalAnalysis() {
-		const selection = this.selection;
-		if (!selection || selection.source !== 'local') return;
-		if (this.isAnalyzing) return;
+		const state = this.analysisState;
+		if (state.status !== 'selected') return;
 
-		const file = selection.file;
+		const file = state.file;
 		if (!file) {
 			this.goScanner();
 			return;
 		}
+		if (this.analysisService.isActive) return;
 
-		this.stopProgressTimer();
-		this.resetLocalAnalysisState();
+		this.stopPreviewTimer();
+		this.fixtureSelection = null;
+		this.reputationSession.cancel();
 		this.errorMessage = '';
-		this.progressTotalBytes = file.size;
-		this.progressPhase = 'running';
+
+		const analysisId = state.analysisId;
+		const next = transition(state, { type: 'START_ANALYSIS' });
+		if (next.status !== 'analyzing') return;
+		this.analysisState = next;
 		this.screen = 'progress';
+
+		this.launchLocalWorker(analysisId, file);
+	}
+
+	private launchLocalWorker(analysisId: string, file: File): void {
+		const matches = (): boolean => {
+			const current = this.analysisState;
+			return current.status === 'analyzing' && current.analysisId === analysisId;
+		};
 
 		const started = this.analysisService.start(file, {
 			onStage: (stage) => {
-				this.localStage = stage;
-				if (stage === 'inspecting_container') this.inspectedContainer = true;
+				if (!matches()) return;
+				this.dispatch({ type: 'STAGE_CHANGED', analysisId, stage });
 			},
 			onProgress: (progress) => {
-				if (this.screen !== 'progress' || this.progressPhase !== 'running') return;
-				this.progressBytes = progress.bytesProcessed;
-				this.progressTotalBytes = progress.totalBytes;
-				this.progress = progress.percent;
+				if (!matches()) return;
+				this.dispatch({ type: 'HASH_PROGRESS', analysisId, progress });
 			},
 			onComplete: (result) => {
-				if (this.screen !== 'progress') return;
+				if (!matches()) return;
 				if (!isSha256Hex(result.sha256)) {
-					this.localError = {
-						code: 'invalid_result',
-						message: localAnalysisErrorMessage('invalid_result')
-					};
-					this.progressPhase = 'error';
+					this.dispatch({
+						type: 'LOCAL_FAILED',
+						analysisId,
+						error: {
+							code: 'invalid_result',
+							message: localAnalysisErrorMessage('invalid_result')
+						}
+					});
 					return;
 				}
 
-				this.localHash = result;
-				this.localError = null;
-				this.progress = 100;
-				this.progressBytes = result.bytesProcessed;
-				this.progressTotalBytes = result.totalBytes;
-				this.progressPhase = 'done';
-				this.releaseLocalFile();
-				this.screen = 'details';
+				this.dispatch({ type: 'LOCAL_SUCCEEDED', analysisId, result });
+				if (
+					this.analysisState.status === 'local_ready' &&
+					this.analysisState.analysisId === analysisId
+				) {
+					this.screen = 'details';
+				}
 			},
 			onError: (error) => {
-				if (this.screen !== 'progress') return;
-				this.localError = error;
-				this.progressPhase = 'error';
+				if (!matches()) return;
+				if (error.code === 'timeout') {
+					this.dispatch({ type: 'LOCAL_TIMEOUT', analysisId, error });
+				} else {
+					this.dispatch({ type: 'LOCAL_FAILED', analysisId, error });
+				}
 			}
 		});
 
-		if (!started && this.progressPhase === 'running') {
-			this.localError = {
-				code: 'worker_start',
-				message: localAnalysisErrorMessage('worker_start')
-			};
-			this.progressPhase = 'error';
+		if (!started && matches()) {
+			this.dispatch({
+				type: 'LOCAL_FAILED',
+				analysisId,
+				error: {
+					code: 'worker_start',
+					message: localAnalysisErrorMessage('worker_start')
+				}
+			});
 		}
 	}
 
 	retryLocalAnalysis() {
-		if (this.selection?.source === 'local' && this.selection.file) {
+		const state = this.analysisState;
+		if (state.status === 'analyzing' || state.status === 'checking_reputation') return;
+		if (state.status === 'selected' || state.status === 'validating') {
 			this.startLocalAnalysis();
 			return;
 		}
-		this.goScanner();
+		if (state.status !== 'failed') {
+			this.goScanner();
+			return;
+		}
+		if (!state.file || state.error.code === 'unsupported') {
+			this.goScanner();
+			return;
+		}
+
+		this.cleanupActiveProcess();
+		this.stopPreviewTimer();
+		this.fixtureSelection = null;
+		this.errorMessage = '';
+
+		const analysisId = this.nextAnalysisId();
+		const next = transition(state, { type: 'RETRY_LOCAL', analysisId });
+		if (next.status !== 'analyzing') {
+			this.goScanner();
+			return;
+		}
+		this.analysisState = next;
+		this.screen = 'progress';
+		this.launchLocalWorker(analysisId, next.file);
 	}
 
 	cancelAnalysis() {
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		this.progress = 0;
-		this.progressPhase = 'idle';
-		this.selection = null;
+		this.cleanupActiveProcess();
+		const status = this.analysisState.status;
+		if (status === 'analyzing' || status === 'checking_reputation') {
+			this.analysisState = transition(this.analysisState, { type: 'CANCEL' });
+		} else if (status !== 'idle' && status !== 'cancelled') {
+			// Pembatalan di luar proses aktif hanya mungkin dipanggil secara
+			// programatik; bersihkan data agar tidak tampil di layar Cancelled.
+			this.analysisState = transition(this.analysisState, { type: 'CLEAR_RESULTS' });
+		}
+		this.stopPreviewTimer();
+		this.fixtureSelection = null;
+		this.previewProgress = 0;
+		this.previewPhase = 'idle';
+		this.previewStage = 'preparing';
+		this.previewInspectedContainer = false;
+		this.errorMessage = '';
+		this.clearToast();
 		this.screen = 'cancelled';
+		if (this.preview) this.syncPreviewUrl();
 	}
 
 	preparePausedProgress() {
-		this.stopProgressTimer();
-		this.progress = 62;
-		this.progressPhase = 'paused';
+		this.stopPreviewTimer();
+		this.previewProgress = 62;
+		this.previewPhase = 'paused';
 	}
 
 	openDetails() {
-		this.stopProgressTimer();
+		this.stopPreviewTimer();
 		this.screen = 'details';
 	}
 
 	openDetection() {
-		this.stopProgressTimer();
+		if (this.analysisState.status !== 'idle') return;
+		this.stopPreviewTimer();
 		if (!this.scenario.vendors?.length) this.scenarioId = 'high-risk';
 		this.screen = 'detection';
 	}
 
 	openConsent() {
+		if (this.analysisState.status === 'local_ready') {
+			this.requestReputation();
+			return;
+		}
 		if (this.scenario.simulation) return;
-		this.stopProgressTimer();
+		this.stopPreviewTimer();
 		this.screen = 'consent';
 	}
 
+	requestReputation() {
+		if (this.analysisState.status !== 'local_ready') return;
+		this.dispatch({ type: 'REQUEST_REPUTATION' });
+	}
+
 	declineConsent() {
-		this.screen = 'report';
+		if (this.analysisState.status === 'awaiting_consent') {
+			this.dispatch({ type: 'DECLINE_CONSENT' });
+			this.screen = 'details';
+			return;
+		}
+		if (this.screen === 'consent') this.screen = 'report';
 	}
 
 	approveConsent() {
+		if (this.analysisState.status === 'awaiting_consent') {
+			this.startReputationLookup();
+			return;
+		}
+		if (this.screen !== 'consent') return;
 		this.screen = 'report';
 		this.showToast(
 			'Pratinjau: persetujuan dicatat, tetapi tidak ada SHA-256 yang dikirim.',
@@ -376,10 +633,111 @@ export class KensaController {
 	}
 
 	dismissConsent() {
-		this.screen = 'report';
+		if (this.analysisState.status === 'awaiting_consent') {
+			this.dispatch({ type: 'DISMISS_CONSENT' });
+			this.screen = 'details';
+			return;
+		}
+		if (this.screen === 'consent') this.screen = 'report';
+	}
+
+	private startReputationLookup(): void {
+		const state = this.analysisState;
+		if (state.status !== 'awaiting_consent') return;
+		if (!this.reputationClient) {
+			this.showToast('Pemeriksaan reputasi online belum tersedia.', 'error');
+			this.dispatch({ type: 'DECLINE_CONSENT' });
+			this.screen = 'details';
+			return;
+		}
+
+		const analysisId = state.analysisId;
+		const requestId = this.nextRequestId();
+		const sha256 = state.result.sha256;
+		const next = transition(state, { type: 'APPROVE_CONSENT', requestId });
+		if (next.status !== 'checking_reputation') return;
+		this.analysisState = next;
+		this.screen = 'progress';
+
+		const matches = (): boolean => {
+			const current = this.analysisState;
+			return (
+				current.status === 'checking_reputation' &&
+				current.analysisId === analysisId &&
+				current.requestId === requestId
+			);
+		};
+
+		const started = this.reputationSession.start(
+			this.reputationClient,
+			sha256,
+			{ timeoutMs: this.reputationTimeoutMs },
+			{
+				onSuccess: (reputation) => {
+					if (!matches()) return;
+					this.dispatch({
+						type: 'REPUTATION_SUCCEEDED',
+						analysisId,
+						requestId,
+						reputation
+					});
+					this.screen = 'details';
+				},
+				onFailure: (failure) => {
+					if (!matches()) return;
+					if (failure.code === 'timeout') {
+						this.dispatch({
+							type: 'REPUTATION_TIMEOUT',
+							analysisId,
+							requestId,
+							error: failure
+						});
+					} else {
+						this.dispatch({
+							type: 'REPUTATION_FAILED',
+							analysisId,
+							requestId,
+							error: failure
+						});
+					}
+					this.screen = 'partial';
+				}
+			}
+		);
+
+		if (!started && matches()) {
+			this.dispatch({
+				type: 'REPUTATION_FAILED',
+				analysisId,
+				requestId,
+				error: {
+					code: 'unavailable',
+					message:
+						'Pemeriksaan reputasi online belum dapat diselesaikan. Hasil pemeriksaan lokal tetap tersedia.'
+				}
+			});
+			this.screen = 'partial';
+		}
+	}
+
+	useLocalResult() {
+		if (this.analysisState.status !== 'partial') return;
+		const next = transition(this.analysisState, { type: 'USE_LOCAL_RESULT' });
+		this.analysisState = next;
+		if (
+			next.status === 'local_ready' &&
+			(this.screen === 'partial' || this.screen === 'progress')
+		) {
+			this.screen = 'details';
+		}
 	}
 
 	retryReputation() {
+		if (this.analysisState.status === 'partial') {
+			this.cleanupActiveProcess();
+			this.dispatch({ type: 'RETRY_REPUTATION' });
+			return;
+		}
 		this.showToast(
 			'Pratinjau: percobaan ulang reputasi memerlukan backend dan belum dijalankan.',
 			'success'
@@ -387,6 +745,14 @@ export class KensaController {
 	}
 
 	backToReport() {
+		if (this.analysisState.status === 'partial') {
+			this.screen = 'partial';
+			return;
+		}
+		if (this.analysisState.status !== 'idle' && this.analysisState.status !== 'cancelled') {
+			if (hasAnalysisResult(this.analysisState)) this.screen = 'details';
+			return;
+		}
 		this.screen = 'report';
 	}
 
@@ -400,7 +766,10 @@ export class KensaController {
 	}
 
 	clearResults() {
-		this.goScanner();
+		this.resetAllAnalysis();
+		this.clearToast();
+		this.screen = 'scanner';
+		if (this.preview) this.syncPreviewUrl();
 		this.showToast('Hasil pemeriksaan dihapus dari sesi ini.', 'success');
 	}
 
@@ -409,27 +778,23 @@ export class KensaController {
 	}
 
 	openSimulation() {
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		this.selection = null;
-		this.errorMessage = '';
-		this.progress = 0;
-		this.progressPhase = 'idle';
+		this.resetAllAnalysis();
+		this.clearToast();
 		this.simScenarioId = DEFAULT_SIM_SCENARIO;
 		this.screen = 'simulation';
 	}
 
 	// ---------- Pratinjau QA ----------
+
 	previewSetScreen(screen: Screen) {
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		this.selection = null;
+		this.resetAllAnalysis();
+		this.clearToast();
 
 		if (screen === 'progress') {
 			this.preparePausedProgress();
 		} else {
-			this.progress = 0;
-			this.progressPhase = 'idle';
+			this.previewProgress = 0;
+			this.previewPhase = 'idle';
 		}
 
 		if (screen === 'consent' && this.scenario.simulation) {
@@ -449,18 +814,35 @@ export class KensaController {
 	}
 
 	previewSetScenario(id: ScenarioId) {
-		if (this.selection?.source === 'local') {
-			this.resetLocalAnalysisState();
-			this.selection = null;
+		if (this.analysisState.status !== 'idle') {
+			this.resetAllAnalysis();
+		} else {
+			this.stopPreviewTimer();
+			this.previewProgress = 0;
+			this.previewPhase = 'idle';
+			this.previewStage = 'preparing';
+			this.previewInspectedContainer = false;
+		}
+		const scenario = getScenario(id);
+		if (this.fixtureSelection?.source === 'fixture' && scenario) {
+			this.fixtureSelection = {
+				source: 'fixture',
+				scenarioId: id,
+				metadata: {
+					name: scenario.file.name,
+					sizeBytes: scenario.file.sizeBytes,
+					declaredType: scenario.file.formatName
+				}
+			};
 		}
 		this.scenarioId = id;
 		if (this.screen === 'partial' || this.screen === 'simulation') {
 			this.screen = 'report';
 		}
-		if (this.screen === 'detection' && !getScenario(id).vendors?.length) {
+		if (this.screen === 'detection' && !scenario.vendors?.length) {
 			this.screen = 'report';
 		}
-		if (this.screen === 'consent' && getScenario(id).simulation) {
+		if (this.screen === 'consent' && scenario.simulation) {
 			this.scenarioId = 'suspicious';
 		}
 		this.syncPreviewUrl();
@@ -485,9 +867,8 @@ export class KensaController {
 
 	applyPreviewQuery(search: string) {
 		const params = new SvelteURLSearchParams(search);
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
-		this.selection = null;
+		this.resetAllAnalysis();
+		this.clearToast();
 		const kasus = params.get('kasus');
 		if (kasus && DATA_UJI_IDS.includes(kasus as ScenarioId)) {
 			this.scenarioId = kasus as ScenarioId;
@@ -503,7 +884,6 @@ export class KensaController {
 		} else {
 			this.screen = 'scanner';
 		}
-		this.readyForFocus = true;
 	}
 
 	syncPreviewUrl() {
@@ -522,6 +902,7 @@ export class KensaController {
 	}
 
 	// ---------- Toast & clipboard ----------
+
 	showToast(message: string, kind: 'success' | 'error' = 'success') {
 		this.toastCounter += 1;
 		this.toast = { id: this.toastCounter, message, kind };
@@ -548,13 +929,17 @@ export class KensaController {
 	}
 
 	destroy() {
-		this.resetLocalAnalysisState();
-		this.stopProgressTimer();
+		this.cleanupActiveProcess();
+		this.stopPreviewTimer();
+		this.reputationSession.dispose();
 		this.analysisService.destroy();
-		this.selection = null;
-		this.progress = 0;
-		this.progressPhase = 'idle';
-		clearTimer(this.toastTimer);
-		this.toastTimer = null;
+		this.fixtureSelection = null;
+		this.analysisState = INITIAL_ANALYSIS_STATE;
+		this.previewProgress = 0;
+		this.previewPhase = 'idle';
+		this.previewStage = 'preparing';
+		this.previewInspectedContainer = false;
+		this.errorMessage = '';
+		this.clearToast();
 	}
 }

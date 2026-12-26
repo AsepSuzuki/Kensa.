@@ -192,6 +192,9 @@
 
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
+			{#if onClear}
+				<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
+			{/if}
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	</div>

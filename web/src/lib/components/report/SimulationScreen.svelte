@@ -16,7 +16,8 @@
 		statusIcon,
 		onChoose,
 		onDetails,
-		onNewFile
+		onNewFile,
+		onClear
 	}: {
 		scenario: Scenario;
 		simScenarioId: ScenarioId;
@@ -24,6 +25,7 @@
 		onChoose: (id: ScenarioId) => void;
 		onDetails: () => void;
 		onNewFile: () => void;
+		onClear: () => void;
 	} = $props();
 
 	const options = SIMULATION_IDS.map((id) => getScenario(id));
@@ -90,6 +92,7 @@
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 		<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 	</div>
 </div>

@@ -16,10 +16,13 @@
 		stage,
 		inspectedContainer,
 		onCancel,
+		onClear,
 		isLocal = false,
+		checkingReputation = false,
 		processedBytes = 0,
 		totalBytes = fileSize,
 		errorMessage = '',
+		errorCode = null,
 		canRetry = false,
 		onRetry,
 		onPickAnother
@@ -32,10 +35,13 @@
 		stage: LocalAnalysisStage;
 		inspectedContainer: boolean;
 		onCancel: () => void;
+		onClear?: () => void;
 		isLocal?: boolean;
+		checkingReputation?: boolean;
 		processedBytes?: number;
 		totalBytes?: number;
 		errorMessage?: string;
+		errorCode?: import('$lib/analysis/types').LocalAnalysisErrorCode | null;
 		canRetry?: boolean;
 		onRetry?: () => void;
 		onPickAnother?: () => void;
@@ -96,10 +102,17 @@
 
 <div class="progress-screen">
 	<h1 class="type-section-title">
-		Menganalisis <span class="file-name">{fileName}</span>
+		{#if checkingReputation}
+			Memeriksa reputasi <span class="file-name">{fileName}</span>
+		{:else}
+			Menganalisis <span class="file-name">{fileName}</span>
+		{/if}
 	</h1>
 	<p class="type-subtitle progress-sub">
-		{#if isLocal}
+		{#if checkingReputation}
+			Hanya SHA-256 yang kamu setujui yang dapat diperiksa ke layanan reputasi. Hasil lokal tetap
+			tersimpan di perangkat ini.
+		{:else if isLocal}
 			File diproses di perangkat ini. Tidak ada isi file, nama, metadata, atau hash yang dikirim ke
 			jaringan.
 		{:else}
@@ -123,6 +136,9 @@
 					{#if canRetry}
 						File masih tersedia di perangkat ini. Coba lagi untuk memulai proses baru, atau pilih
 						file lain.
+					{:else if errorCode === 'unsupported'}
+						Browser ini belum mendukung fitur yang diperlukan. Perbarui browser atau gunakan browser
+						lain, lalu pilih file kembali.
 					{:else}
 						Referensi file sudah dilepaskan. Pilih file lagi untuk memulai pemeriksaan baru.
 					{/if}
@@ -130,6 +146,9 @@
 			</div>
 			<div class="btnrow">
 				<Button variant="ghost" onclick={() => onPickAnother?.()}>Pilih file lain</Button>
+				{#if onClear}
+					<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
+				{/if}
 				{#if canRetry && onRetry}
 					<Button variant="primary" onclick={onRetry}>Coba lagi</Button>
 				{/if}
@@ -137,59 +156,83 @@
 		</Card>
 	{:else}
 		<Card>
-			<div class="progress-head">
-				<span class="progress-label" role="status">
-					{phase === 'paused' ? 'Dijeda untuk pratinjau' : currentLabel}
-				</span>
-				{#if measured}<span class="progress-meta mono">
-						{clamped}% · {formatBytes(displayBytes)} / {formatBytes(displayTotal)}
-					</span>{/if}
-			</div>
-			<div
-				class="progress"
-				role="progressbar"
-				aria-label="Kemajuan analisis"
-				aria-valuemin="0"
-				aria-valuemax="100"
-				aria-valuenow={measured ? clamped : undefined}
-				aria-valuetext={measured ? `${clamped} persen — ${currentLabel}` : currentLabel}
-			>
-				<i style={`width: ${clamped}%`}></i>
-			</div>
+			{#if checkingReputation}
+				<div class="progress-head">
+					<span class="progress-label" role="status">Memeriksa reputasi online</span>
+				</div>
+				<div
+					class="progress reputation-progress"
+					role="progressbar"
+					aria-label="Kemajuan pemeriksaan reputasi"
+					aria-valuetext="Menunggu respons layanan reputasi"
+				>
+					<i></i>
+				</div>
+				<p class="type-small reputation-note">
+					Kamu dapat membatalkan penantian ini kapan saja. Respons yang terlambat tidak akan
+					mengubah hasil pemeriksaan lain.
+				</p>
+			{:else}
+				<div class="progress-head">
+					<span class="progress-label" role="status">
+						{phase === 'paused' ? 'Dijeda untuk pratinjau' : currentLabel}
+					</span>
+					{#if measured}<span class="progress-meta mono">
+							{clamped}% · {formatBytes(displayBytes)} / {formatBytes(displayTotal)}
+						</span>{/if}
+				</div>
+				<div
+					class="progress"
+					role="progressbar"
+					aria-label="Kemajuan analisis"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					aria-valuenow={measured ? clamped : undefined}
+					aria-valuetext={measured ? `${clamped} persen — ${currentLabel}` : currentLabel}
+				>
+					<i style={`width: ${clamped}%`}></i>
+				</div>
 
-			<ol class="steps">
-				{#each steps as step, index (step)}
-					<li
-						class={[{ done: stepStates[index] === 'done', now: stepStates[index] === 'now' }]}
-						aria-current={stepStates[index] === 'now' ? 'step' : undefined}
-					>
-						<span class="st" aria-hidden="true">
-							{#if stepStates[index] === 'done'}
-								<Icon name="check" size={12} />
-							{:else if stepStates[index] === 'now'}
-								<span class="spinner"></span>
-							{:else}
-								{index + 1}
-							{/if}
-						</span>
-						<span>{step}</span>
-						<span class="sr-only">
-							{stepStates[index] === 'done'
-								? '— selesai'
-								: stepStates[index] === 'now'
-									? '— sedang berjalan'
-									: '— menunggu'}
-						</span>
-					</li>
-				{/each}
-			</ol>
+				<ol class="steps">
+					{#each steps as step, index (step)}
+						<li
+							class={[{ done: stepStates[index] === 'done', now: stepStates[index] === 'now' }]}
+							aria-current={stepStates[index] === 'now' ? 'step' : undefined}
+						>
+							<span class="st" aria-hidden="true">
+								{#if stepStates[index] === 'done'}
+									<Icon name="check" size={12} />
+								{:else if stepStates[index] === 'now'}
+									<span class="spinner"></span>
+								{:else}
+									{index + 1}
+								{/if}
+							</span>
+							<span>{step}</span>
+							<span class="sr-only">
+								{stepStates[index] === 'done'
+									? '— selesai'
+									: stepStates[index] === 'now'
+										? '— sedang berjalan'
+										: '— menunggu'}
+							</span>
+						</li>
+					{/each}
+				</ol>
+			{/if}
 		</Card>
 
 		<div class="btnrow">
 			<Button variant="danger-ghost" onclick={onCancel}>Batalkan analisis</Button>
+			{#if onClear}
+				<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
+			{/if}
 		</div>
 		<p class="type-small cancel-note">
-			{#if isLocal}
+			{#if checkingReputation}
+				Pembatalan menghentikan penantian pemeriksaan reputasi. Hasil lokal yang sudah ada tidak
+				disimpan setelah pembatalan.
+			{:else if isLocal}
 				Pembatalan menghentikan Worker seketika, melepaskan referensi file, dan tidak menyimpan
 				hasil sebagian.
 			{:else}
@@ -251,6 +294,31 @@
 		background: var(--color-primary);
 		border-radius: 999px;
 		transition: width var(--motion-fast) linear;
+	}
+
+	.reputation-progress i {
+		width: 38%;
+		animation: reputation-slide 1.4s ease-in-out infinite alternate;
+	}
+
+	.reputation-note {
+		margin-top: 12px;
+	}
+
+	@keyframes reputation-slide {
+		from {
+			transform: translateX(0);
+		}
+		to {
+			transform: translateX(162%);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.reputation-progress i {
+			animation: none;
+			transform: none;
+		}
 	}
 
 	.steps {

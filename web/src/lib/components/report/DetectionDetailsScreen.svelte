@@ -6,10 +6,12 @@
 
 	let {
 		scenario,
-		onBack
+		onBack,
+		onClear
 	}: {
 		scenario: Scenario;
 		onBack: () => void;
+		onClear: () => void;
 	} = $props();
 </script>
 
@@ -53,6 +55,7 @@
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
+		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 	</div>
 </div>
 

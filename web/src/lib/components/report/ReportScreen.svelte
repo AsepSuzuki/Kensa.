@@ -114,6 +114,7 @@
 	{#if sim}
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	{:else if scenario.riskStatus === 'high_risk'}
@@ -124,16 +125,19 @@
 	{:else if isLocalOnly}
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			<Button variant="primary" onclick={onConsent}>Periksa reputasi online</Button>
 		</div>
 	{:else if scenario.riskStatus === 'unknown'}
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onDetails}>Detail file &amp; APK Inspector</Button>
+			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	{:else}
 		<div class="btnrow">
 			<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+			<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	{/if}
