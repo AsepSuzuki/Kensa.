@@ -3,7 +3,7 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: Phase 06 — Risk Assessment System.** Pilih satu file berukuran
+**Status: Phase 07 — Privacy & Consent.** Pilih satu file berukuran
 1–100.000.000 byte di `/`. Kensa memeriksa format dan ekstensi file, lalu
 menghitung SHA-256 di Web Worker. Detail file menampilkan penilaian risiko,
 cakupan, bukti lokal, saran, dan hash yang bisa disalin. Pengguna bisa
@@ -14,6 +14,9 @@ Pemeriksaan reputasi online nyata belum tersedia. Pengujian dan `/pratinjau`
 memakai data sintetis untuk memeriksa aturan reputasi dan ambang DEC-14.
 Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
 **Tidak ada deteksi** memerlukan laporan terkini dengan cakupan memadai.
+Halaman **Privasi** menjelaskan data yang tetap di perangkat. Dialog
+persetujuan diuji dengan penyedia mock; persetujuan hanya berlaku untuk satu
+pemeriksaan dan satu tujuan.
 
 ## Menjalankan di localhost
 
@@ -61,4 +64,6 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Hasil pengujian Phase 05](docs/phase-05-test-results.md)
 - [Matriks dan arsitektur penilaian risiko Phase 06](docs/phase-06-risk-assessment.md)
 - [Hasil pengujian Phase 06](docs/phase-06-test-results.md)
+- [Arsitektur persetujuan dan privasi Phase 07](docs/phase-07-privacy-consent.md)
+- [Hasil pengujian Phase 07](docs/phase-07-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)

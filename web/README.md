@@ -1,4 +1,4 @@
-# Kensa Web — Front-End (Phase 06)
+# Kensa Web — Front-End (Phase 07)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
@@ -23,12 +23,12 @@ npm run format     # Prettier --write
 npm run format:check
 npm run audit:licenses  # perbarui ../docs/dependency-audit.md
 npm run test:unit  # Vitest (format/validasi, hashing, Worker, state machine, lifecycle, reputasi mock)
-npm run test:e2e   # Playwright + axe-core terhadap build produksi
+npm run test:e2e   # Playwright + axe-core, build produksi dan fixture consent lokal
 ```
 
-E2E menjalankan build produksi lalu server lokal di port 4173 agar perilaku
-aset dan offline sama dengan build yang dikirim. Untuk E2E dengan Chromium
-sistem (tanpa unduh browser Playwright):
+E2E menjalankan build produksi di port 4173 untuk menguji aset dan offline.
+Fixture khusus persetujuan berjalan terpisah di port 4174; fixture memakai
+Worker nyata dan client reputasi mock. Untuk memakai Chromium sistem:
 
 ```bash
 PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
@@ -126,10 +126,10 @@ serta [benchmark](../docs/phase-04-benchmark.md).
 - **Batalkan analisis** menghentikan Worker, membatalkan request reputasi
   (bila ada), menghapus timer, melepas `File` dan hasil, lalu menampilkan
   layar `Analisis dibatalkan`. **Hapus hasil** tersedia di seluruh laporan,
-  Detail File, laporan parsial, detail deteksi, simulasi, layar error, dialog
-  consent, dan progres aktif; aksi ini mengembalikan state ke `idle`/Scanner
-  dengan toast `Hasil pemeriksaan dihapus dari sesi ini.` Pesan itu merujuk
-  pada pembersihan referensi di memori sesi, bukan penghapusan fisik.
+  Detail File, laporan parsial, detail deteksi, simulasi, layar error, dan
+  progres aktif. Dari dialog consent, tutup dialog terlebih dahulu. Hapus
+  hasil mengembalikan state ke `idle`/Scanner dengan toast `Hasil pemeriksaan
+dihapus dari sesi ini.` Aksi ini membersihkan referensi di memori sesi.
 - Retry lokal memakai `File` yang masih tersedia, Worker baru, progres dan
   error yang direset, serta timeout 30 detik baru. Browser tanpa Web Worker
   menampilkan pesan kompatibilitas tanpa tombol retry dan tanpa fallback ke
@@ -160,6 +160,21 @@ serta [benchmark](../docs/phase-04-benchmark.md).
   menggunakan skenario tersebut.
 - Lihat [matriks dan arsitektur](../docs/phase-06-risk-assessment.md) serta
   [hasil pengujian](../docs/phase-06-test-results.md).
+
+### Privasi dan persetujuan (Phase 07)
+
+- Buka **Privasi** untuk melihat data yang tetap di perangkat, batas
+  pemeriksaan reputasi, dan cara menghapus hasil lokal.
+- Jika client dan provider tersedia, dialog menampilkan SHA-256 hasil Worker
+  dan tujuan pemeriksaan. Setuju memulai satu lookup. **Gunakan hasil lokal
+  saja** mempertahankan `local_only`; **Batalkan**, Escape, dan klik di luar
+  dialog menutupnya tanpa memulai lookup. Percobaan ulang memerlukan
+  persetujuan baru.
+- Build `/` belum memiliki client reputasi. `/pratinjau?layar=consent`
+  menampilkan contoh dialog, sedangkan skenario `SIMULATION` tidak meminta
+  persetujuan online.
+- Lihat [arsitektur](../docs/phase-07-privacy-consent.md) dan
+  [bukti pengujian](../docs/phase-07-test-results.md).
 
 ### Mode pratinjau (`/pratinjau`)
 
