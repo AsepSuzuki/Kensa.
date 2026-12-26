@@ -21,8 +21,11 @@
 					<Icon name={ICONS[item.tone]} size={17} />
 				</span>
 				<span>
-					{#if item.title}<b>{item.title}</b>
-					{/if}{item.text}
+					{#if item.title}
+						<b>{item.title}</b> {item.text}
+					{:else}
+						{item.text}
+					{/if}
 				</span>
 			</li>
 		{/each}

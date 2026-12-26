@@ -181,6 +181,7 @@ test('TC-040: build produksi tetap lokal dan halaman Privasi menjelaskan kemampu
 		.filter({ visible: true })
 		.click();
 	await expect(page.getByRole('heading', { name: 'Privasi di Kensa' })).toBeVisible();
+	await expect(page.getByText(/browser\. Kensa mengenali format/)).toBeVisible();
 	await expect(page.getByText(/Isi dan nama file tidak diunggah/)).toBeVisible();
 	await expect(page.getByText(/SHA-256 atau\s+menghubungi penyedia reputasi/)).toBeVisible();
 	await expectAppAssetsOnly(requests, page.url());
