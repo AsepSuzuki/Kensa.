@@ -53,12 +53,14 @@ function checkingState(analysisId = 'analysis-001', requestId = 'reputation-001'
 	});
 }
 
+const mockReport = { kind: 'not_found', source: 'simulation', provider: 'mock' } as const;
+
 function completedState(analysisId = 'analysis-001', requestId = 'reputation-001'): AnalysisState {
 	return transition(checkingState(analysisId, requestId), {
 		type: 'REPUTATION_SUCCEEDED',
 		analysisId,
 		requestId,
-		reputation: { provider: 'mock' }
+		reputation: mockReport
 	});
 }
 
@@ -209,7 +211,7 @@ describe('Analysis State Machine', () => {
 				type: 'REPUTATION_SUCCEEDED',
 				analysisId: 'analysis-001',
 				requestId: 'reputation-001',
-				reputation: { provider: 'mock' }
+				reputation: mockReport
 			},
 			{
 				type: 'REPUTATION_FAILED',
@@ -226,7 +228,7 @@ describe('Analysis State Machine', () => {
 				type: 'REPUTATION_SUCCEEDED',
 				analysisId: 'analysis-002',
 				requestId: 'reputation-002',
-				reputation: { provider: 'mock' }
+				reputation: mockReport
 			}
 		];
 		for (const event of staleReputation) expect(transition(checking, event)).toBe(checking);
@@ -313,7 +315,7 @@ describe('Analysis State Machine', () => {
 			type: 'REPUTATION_SUCCEEDED',
 			analysisId: 'analysis-001',
 			requestId: 'reputation-001',
-			reputation: { provider: 'mock' }
+			reputation: mockReport
 		});
 		expect(completed).toMatchObject({
 			status: 'completed',
@@ -416,7 +418,7 @@ describe('Analysis State Machine', () => {
 						type: 'REPUTATION_SUCCEEDED',
 						analysisId: 'analysis-001',
 						requestId: 'reputation-001',
-						reputation: { provider: 'mock' }
+						reputation: mockReport
 					}
 				]
 			},
@@ -512,7 +514,7 @@ describe('Analysis State Machine', () => {
 				type: 'REPUTATION_SUCCEEDED',
 				analysisId: 'analysis-001',
 				requestId: 'reputation-001',
-				reputation: { provider: 'mock' }
+				reputation: mockReport
 			})
 		).toBe(completed);
 		expect(

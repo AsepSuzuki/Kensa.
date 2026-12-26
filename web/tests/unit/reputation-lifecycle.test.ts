@@ -6,7 +6,7 @@ import {
 	reputationFailureFromError
 } from '$lib/state/analysis/reputation';
 import { FakeWorker, HASH_A, HASH_B, completeMessage } from '../fixtures/fake-worker';
-import { MockReputationClient } from '../fixtures/mock-reputation';
+import { MockReputationClient, notFoundResponse } from '../fixtures/mock-reputation';
 
 async function settle(): Promise<void> {
 	await Promise.resolve();
@@ -85,7 +85,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(client?.calls[0].sha256).toBe(HASH_A);
 		expect(client?.calls[0].signal.aborted).toBe(false);
 
-		client?.resolve(0, { provider: 'mock', checkedAt: '2026-12-26T00:00:00Z' });
+		client?.resolve(0);
 		await settle();
 
 		expect(controller.analysisState).toMatchObject({
@@ -138,7 +138,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		});
 		expect(controller.screen).toBe('partial');
 
-		client?.resolve(0, { provider: 'terlambat' });
+		client?.resolve(0, notFoundResponse('terlambat'));
 		await settle();
 		expect(controller.analysisState.status).toBe('partial');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
@@ -159,7 +159,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(controller.localHash).toBeNull();
 		expect(controller.selection).toBeNull();
 
-		client?.resolve(0, { provider: 'mock' });
+		client?.resolve(0);
 		await settle();
 		expect(controller.analysisState).toEqual({ status: 'cancelled' });
 		expect(controller.localHash).toBeNull();
@@ -182,7 +182,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(controller.localHash).toBeNull();
 		expect(controller.toast?.message).toBe('Hasil pemeriksaan dihapus dari sesi ini.');
 
-		client?.resolve(0, { provider: 'mock' });
+		client?.resolve(0);
 		await settle();
 		expect(controller.analysisState).toEqual({ status: 'idle' });
 		expect(controller.localHash).toBeNull();
@@ -246,11 +246,11 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		expect(client?.calls).toHaveLength(2);
 		expect(client?.calls[1].sha256).toBe(HASH_A);
 
-		client?.resolve(0, { provider: 'lama' });
+		client?.resolve(0, notFoundResponse('lama'));
 		await settle();
 		expect(controller.analysisState.status).toBe('checking_reputation');
 
-		client?.resolve(1, { provider: 'baru' });
+		client?.resolve(1, notFoundResponse('baru'));
 		await settle();
 		expect(controller.analysisState).toMatchObject({
 			status: 'completed',
@@ -280,7 +280,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		workers[1].emit(completeMessage(workers[1].latestJobId(), HASH_B));
 		expect(controller.localHash?.sha256).toBe(HASH_B);
 
-		client?.resolve(0, { provider: 'mock-A' });
+		client?.resolve(0, notFoundResponse('mock-A'));
 		await settle();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_B);
@@ -290,7 +290,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.approveConsent();
 		expect(client?.calls).toHaveLength(2);
 		expect(client?.calls[1].sha256).toBe(HASH_B);
-		client?.resolve(1, { provider: 'mock-B' });
+		client?.resolve(1, notFoundResponse('mock-B'));
 		await settle();
 		expect(controller.analysisState).toMatchObject({
 			status: 'completed',
