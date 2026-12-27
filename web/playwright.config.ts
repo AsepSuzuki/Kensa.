@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const useSystemChromium = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+// Kredensial sintetis memastikan build produksi tetap fail-closed dan tidak
+// membawa API key ke bundel client ketika environment privat aktif.
+const syntheticLiveEnv =
+	'REPUTATION_LIVE_ENABLED=true REPUTATION_PROVIDER=mock-live REPUTATION_PROVIDER_API_KEY=TEST_ONLY_NOT_A_REAL_KEY';
 
 export default defineConfig({
 	testDir: './tests/e2e',
@@ -27,8 +31,7 @@ export default defineConfig({
 			? []
 			: [
 					{
-						command:
-							'npm run build >/dev/null 2>&1 && ORIGIN=http://127.0.0.1:4173 PORT=4173 HOST=127.0.0.1 node build',
+						command: `${syntheticLiveEnv} npm run build >/dev/null 2>&1 && ${syntheticLiveEnv} ORIGIN=http://127.0.0.1:4173 PORT=4173 HOST=127.0.0.1 node build`,
 						url: 'http://127.0.0.1:4173',
 						reuseExistingServer: false,
 						timeout: 180_000

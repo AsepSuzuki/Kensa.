@@ -1,6 +1,6 @@
 # Audit Dependensi & Lisensi — Kensa Web
 
-Dihasilkan otomatis oleh `web/scripts/audit-licenses.mjs` pada 2026-12-26. Schema: baca ulang dengan `npm run audit:licenses` di `web/`.
+Dihasilkan otomatis oleh `web/scripts/audit-licenses.mjs` pada 2026-12-27. Schema: baca ulang dengan `npm run audit:licenses` di `web/`.
 
 - Total paket tingkat atas di `node_modules`: **202**
 - Jenis lisensi unik: **7**

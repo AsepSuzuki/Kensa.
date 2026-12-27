@@ -60,7 +60,13 @@ direproduksi, tambahkan hash ke `references`, lalu tambahkan fakta ke `table`.
 Tambahkan hasil yang diharapkan di `tests/unit/simulation.test.ts`. Jangan
 menentukan hasil dari nama file. Pertahankan satu hash untuk satu set fakta.
 Penilaian tetap menggunakan `assessRisk`, termasuk ketika bukti lokal lebih
-kuat daripada hasil reputasi. Riwayat sesi masih P1.
+kuat daripada hasil reputasi.
+
+Riwayat sesi masih P1: label `SIMULATION` pada entri riwayat, pemulihan label
+saat detail dibuka kembali, larangan mencampur hasil Live dan Simulation, serta
+pembersihan data saat hasil dihapus menunggu FR-008 (dan TC-039). Statusnya
+**DEFERRED**; fakta Simulation tetap membawa `source: simulation` dan dapat
+dibedakan dari Live. Jangan membangun fitur riwayat P1 sebelum FR-008 tersedia.
 
 ## Pemisahan produksi
 
@@ -69,3 +75,12 @@ Hook server menolak `/pratinjau` di produksi. Halaman `/` tidak memproses
 parameter pratinjau. Tes produksi meminta rute secara langsung dan memeriksa
 penanda data uji pada JavaScript hasil build. Fixture persetujuan pada port
 4174 terpisah dari simulasi dan dari API produksi.
+
+## Kesiapan Live Provider
+
+Live tidak memakai Simulation sebagai fallback. Konfigurasi server, evaluasi
+provider, dan status keputusan dijelaskan di
+[konfigurasi Live](phase-08-live-configuration.md),
+[evaluasi provider](phase-08-provider-evaluation.md), dan
+[keputusan Product Owner](phase-08-provider-decision.md). Provider nyata tetap
+`BLOCKED` sampai DEC-10, DEC-11, dan persetujuan tertulis tersedia.

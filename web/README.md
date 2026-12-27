@@ -52,11 +52,22 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 Di `/pratinjau`, pilih file, jalankan analisis lokal, lalu pilih **Simulasikan
 reputasi** pada Detail file. Browser mencari hash Worker di tabel sintetis.
 Hash asing menghasilkan **Belum diketahui** tanpa statistik vendor. Halaman `/`
-tetap lokal. Tidak ada variabel lingkungan yang bisa mengaktifkan Live saat ini.
+tetap lokal.
+
+Konfigurasi Live hanya dibaca server melalui `$env/dynamic/private`
+(`REPUTATION_LIVE_ENABLED`, `REPUTATION_PROVIDER`,
+`REPUTATION_PROVIDER_API_KEY`) dan nonaktif secara default. Registry provider
+yang disetujui masih kosong, jadi variabel environment saja tidak mengaktifkan
+Live. Lihat [konfigurasi Live](../docs/phase-08-live-configuration.md) sebelum
+menyentuh environment produksi.
 
 - [Kontrak API, batas, timeout, dan provider](../docs/phase-08-backend-api.md)
+- [Evaluasi provider dan biaya](../docs/phase-08-provider-evaluation.md)
+- [Keputusan Product Owner (PENDING)](../docs/phase-08-provider-decision.md)
+- [Konfigurasi Live dan prosedur penonaktifan](../docs/phase-08-live-configuration.md)
 - [Membuat file uji dan mengulang simulasi](../docs/phase-08-simulation.md)
 - [Pemetaan pengujian](../docs/phase-08-test-results.md)
+- [Hasil pengujian Live/mock](../docs/phase-08-live-test-results.md)
 
 ### Perilaku pemilihan file (Phase 02)
 

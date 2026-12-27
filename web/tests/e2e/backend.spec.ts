@@ -96,6 +96,7 @@ test('SEC-16: pratinjau, parameter dan data QA tidak tersedia pada build produks
 		const content = readFileSync(join(root, file), 'utf8');
 		expect(
 			content.includes(hash) ||
+				content.includes('TEST_ONLY_NOT_A_REAL_KEY') ||
 				/275a021bbfb6489e|undangan-pernikahan\.pdf\.apk|Vendor contoh|Data uji prototipe/.test(
 					content
 				),

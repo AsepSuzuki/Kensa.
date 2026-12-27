@@ -21,6 +21,17 @@ export interface ProviderAdapter {
 	lookup(sha256: string, signal: AbortSignal): Promise<unknown>;
 }
 
+/** Kegagalan terklasifikasi dari adapter; pesan mentah provider tidak pernah diteruskan. */
+export class ProviderFailure extends Error {
+	constructor(
+		readonly code: 'rate_limited' | 'unavailable',
+		readonly retryAfterSeconds?: number
+	) {
+		super(code);
+		this.name = 'ProviderFailure';
+	}
+}
+
 const noStore = { 'Cache-Control': 'no-store' };
 function failure(
 	status: ErrorStatus,
@@ -130,10 +141,22 @@ export function createService(
 			const result = normalizeResponse(raw, adapter.provider.id, adapter.source);
 			finish(result ? 'success' : 'failure', Date.now());
 			return result ? json(result, { headers: noStore }) : failure(502);
-		} catch {
+		} catch (error) {
 			if (!finish) return failure(500);
 			finish(request.signal.aborted ? 'cancel' : 'failure', Date.now());
-			return failure(request.signal.aborted ? 503 : controller.signal.aborted ? 504 : 502);
+			if (request.signal.aborted) return failure(503);
+			if (controller.signal.aborted) return failure(504);
+			if (error instanceof ProviderFailure) {
+				const retry =
+					typeof error.retryAfterSeconds === 'number' &&
+					Number.isSafeInteger(error.retryAfterSeconds) &&
+					error.retryAfterSeconds > 0
+						? error.retryAfterSeconds
+						: undefined;
+				if (error.code === 'rate_limited') return failure(429, retry);
+				return failure(503);
+			}
+			return failure(502);
 		} finally {
 			clearTimeout(timeout);
 			request.signal.removeEventListener('abort', stop);
@@ -142,8 +165,8 @@ export function createService(
 	return { status, post };
 }
 
-// DEC-10/11: hanya tes yang memasok adapter. Kunci API tidak mengaktifkan Live.
-export const service = createService(null);
+// DEC-10/11: produksi tetap tanpa provider. Wiring runtime ada di
+// providers/runtime.ts dan hanya memilih adapter yang terdaftar/disetujui.
 export const internalError = () => failure(500);
 export const invalidStatusQuery = () =>
 	failure(400, undefined, 'Status penyedia tidak menerima parameter.');

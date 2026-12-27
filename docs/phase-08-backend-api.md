@@ -23,9 +23,11 @@ HOST=127.0.0.1 PORT=4173 ORIGIN=http://127.0.0.1:4173 npm start
 `/` berjalan lokal tanpa client reputasi. [Simulation](phase-08-simulation.md)
 melakukan pencarian di browser. Tidak ada endpoint unggah file. Tidak ada
 provider eksternal yang terdaftar, termasuk bila environment berisi kunci API.
-`REPUTATION_PROVIDER` dan `REPUTATION_PROVIDER_API_KEY` di
-[.env.example](../web/.env.example) dicadangkan untuk fase berikutnya.
-Biarkan kosong. `HOST`, `PORT` dan `ORIGIN` mengatur alamat proses Node.
+`REPUTATION_LIVE_ENABLED`, `REPUTATION_PROVIDER`, dan
+`REPUTATION_PROVIDER_API_KEY` di [.env.example](../web/.env.example) hanya
+dibaca server melalui `$env/dynamic/private`; registry provider yang disetujui
+masih kosong. `HOST`, `PORT` dan `ORIGIN` mengatur alamat proses Node.
+Rincian di [konfigurasi Live](phase-08-live-configuration.md).
 
 Untuk mencoba validasi server secara manual, gunakan **data sintetis**:
 
@@ -139,18 +141,28 @@ dengan provider berlisensi.
 
 ## Batas Live dan operasional
 
-- **DEC-10:** belum ada provider production yang disetujui. Menurut MVP §12.5,
-  VirusTotal Public API membatasi penggunaan komersial dan alur bisnis tanpa
-  kontribusi file baru. Kensa hanya mengirim hash. Batas 4 per menit dan
-  500 per hari dalam acuan tersebut tidak menjadi kuota server Kensa.
-  Verifikasi [ketentuan terkini](https://docs.virustotal.com/reference/public-vs-premium-api)
-  sebelum menentukan lisensi.
+- **DEC-10:** belum ada provider production yang disetujui. Menurut evaluasi
+  sumber resmi, VirusTotal Public API membatasi penggunaan komersial dan alur
+  bisnis tanpa kontribusi file baru. Kensa hanya mengirim hash. Batas 4 per
+  menit dan 500 per hari dalam acuan tersebut tidak menjadi kuota server Kensa.
+  Lihat [evaluasi provider](phase-08-provider-evaluation.md) dan
+  [keputusan Product Owner](phase-08-provider-decision.md) yang masih `PENDING`.
 - **DEC-11:** evaluasi harga, perkiraan volume lookup setelah persetujuan,
-  kebijakan penggunaan ulang hasil dan model distribusi masih terbuka.
-  Product Owner perlu mencatat keputusan tertulis sebelum aktivasi.
-- `createService(null)` memastikan Live nonaktif. Tidak ada sakelar publik
-  atau kunci yang mengubahnya. Setelah mendapat izin, integrasi terpisah
-  harus memilih adapter dari konfigurasi privat server, membatasi domain,
-  memakai HTTPS di luar localhost, dan membatasi kuota sesuai lisensi.
-  Untuk kembali ke kondisi tanpa provider, pulihkan versi ini, mulai ulang
-  server dan verifikasi status `disabled`, POST 503 dan Scanner lokal.
+  kebijakan penggunaan ulang hasil, dan model distribusi ada di
+  [evaluasi provider](phase-08-provider-evaluation.md). Product Owner perlu
+  mencatat keputusan tertulis sebelum aktivasi.
+- Service runtime membaca tiga variabel privat server
+  (`REPUTATION_LIVE_ENABLED`, `REPUTATION_PROVIDER`,
+  `REPUTATION_PROVIDER_API_KEY`) melalui `$env/dynamic/private` di
+  [`providers/runtime.ts`](../web/src/lib/server/providers/runtime.ts). Registry
+  provider yang disetujui (`APPROVED_PROVIDERS`) sengaja kosong, sehingga
+  konfigurasi apa pun tetap `disabled`; tidak ada sakelar publik atau kunci yang
+  mengubahnya. Konfigurasi yang tidak lengkap, provider tak dikenal, atau
+  adapter yang tidak cocok berakhir nonaktif (fail closed).
+- Setelah mendapat izin, integrasi terpisah harus mendaftarkan adapter yang
+  disetujui, membatasi domain, memakai HTTPS di luar localhost, dan menyelaraskan
+  kuota dengan lisensi. Untuk menonaktifkan, set
+  `REPUTATION_LIVE_ENABLED=false`, mulai ulang server, lalu verifikasi status
+  `disabled`, POST 503, dan Scanner lokal. Prosedur lengkap, matriks
+  konfigurasi, penanganan kegagalan, serta batas deployment ada di
+  [konfigurasi Live](phase-08-live-configuration.md).

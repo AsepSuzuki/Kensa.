@@ -432,7 +432,7 @@ terkirim tanpa persetujuan eksplisit.
 - [x] Menghasilkan hasil deterministik untuk tiap skenario status
 - [x] Hash di luar fixture → Unknown berlabel SIMULATION, tanpa statistik karangan (TC-041)
 - [x] Setiap respons membawa `source: simulation` dan label tampil di ringkasan dan detail
-- [ ] ⏸️ Pertahankan label `SIMULATION` di riwayat saat fitur P1 tersedia (#14 §23)
+- [ ] ⏸️ Pertahankan label `SIMULATION` di riwayat saat fitur P1 tersedia (FR-008, TC-039; #14 §23)
 - [x] Memperbaiki navigasi detail agar mempertahankan skenario & label simulasi
 - [x] Memastikan mode Simulation tidak menampilkan dialog consent online
 - [x] Memastikan tidak ada perpindahan diam-diam Live → Simulation (TC-034)
@@ -442,21 +442,40 @@ terkirim tanpa persetujuan eksplisit.
 ### 8.4 Live provider — bersyarat
 
 - [x] Mendefinisikan antarmuka (adapter) provider
-- [ ] Mengevaluasi lisensi penggunaan (DEC-10) dan biaya/model distribusi (DEC-11)
-- [ ] Mendapatkan keputusan tertulis Product Owner
-- [ ] Mengimplementasikan adapter provider hanya bila lisensi mengizinkan
-- [ ] Mengaktifkan murni melalui konfigurasi server (`env`), API key hanya di server
+- [x] Mengevaluasi lisensi penggunaan (DEC-10) dan biaya/model distribusi (DEC-11)
+- [ ] Mendapatkan keputusan tertulis Product Owner — 🔴 BLOCKED
+- [ ] Mengimplementasikan adapter provider hanya bila lisensi mengizinkan — 🔴 BLOCKED
+- [ ] Mengaktifkan murni melalui konfigurasi server (`env`), API key hanya di server — 🔴 BLOCKED
+- [x] Menyiapkan konfigurasi server fail-closed: Live nonaktif secara default, hanya
+      environment privat yang dibaca, provider tak dikenal/incomplete ditolak, dan
+      registry provider yang disetujui masih kosong
+- [x] Memastikan API key hanya dibaca di server; diuji dengan credential sintetis agar
+      tidak muncul di bundel client, respons API, atau log
+- [x] Mendokumentasikan prosedur penonaktifan provider dan batas deployment satu instance
+- [ ] Mendaftarkan adapter provider nyata setelah lisensi dan persetujuan tertulis — 🔴 BLOCKED
+- [ ] Mendefinisikan bukti konsistensi kategori ancaman RM-002 untuk provider nyata —
+      belum diputuskan; `consistentThreatCategory` tetap khusus mock Simulation
+- [ ] Menentukan kebijakan kuota berdasarkan provider terpilih — menunggu DEC-10/DEC-11
 
-> Live tetap **nonaktif** untuk pengguna akhir sampai DEC-10 terpenuhi.
-> MVP dinyatakan dapat divalidasi dari langkah 1–7 dan 9 (MVP §19) tanpa
-> menunggu Live.
+> Live tetap **nonaktif** untuk pengguna akhir sampai DEC-10, DEC-11, dan
+> persetujuan tertulis Product Owner terpenuhi. Konfigurasi environment saja
+> tidak dapat mengaktifkan Live. MVP dinyatakan dapat divalidasi dari langkah
+> 1–7 dan 9 (MVP §19) tanpa menunggu Live.
 
 **Test case:** TC-007, TC-008, TC-012, TC-014, TC-019, TC-034, TC-037, TC-041, TC-042
 
 **Bukti Phase 08:** [kontrak dan proteksi API](docs/phase-08-backend-api.md),
-[Simulation](docs/phase-08-simulation.md) dan [hasil pengujian](docs/phase-08-test-results.md).
+[Simulation](docs/phase-08-simulation.md),
+[evaluasi provider](docs/phase-08-provider-evaluation.md),
+[keputusan Product Owner (PENDING)](docs/phase-08-provider-decision.md),
+[konfigurasi Live](docs/phase-08-live-configuration.md),
+[hasil pengujian](docs/phase-08-test-results.md) dan
+[hasil pengujian Live/mock](docs/phase-08-live-test-results.md).
 Live tetap 🔴 BLOCKED hingga DEC-10, DEC-11 dan persetujuan tertulis Product Owner.
 Definisi bukti RM-002 untuk provider nyata masih menunggu keputusan.
+Task adapter nyata dan aktivasi Live dipindahkan ke
+[issue lanjutan #17](https://github.com/AsepSuzuki/Kensa./issues/17) yang berstatus
+BLOCKED; jangan menandainya selesai pada issue kesiapan ini.
 
 ---
 
@@ -787,3 +806,4 @@ exit criteria PRD §23 dan MVP §20:
 | 2026-12-25 | Integrasi GitHub: kode `web/`, panduan instalasi, dan workflow CI Node.js 22 untuk push serta PR ke `main`. |
 | 2026-12-25 | Phase 02 selesai: file asli via picker/drop, validasi & metadata aktual, referensi `File` di memori, pemisahan fixture hanya `/pratinjau`, nama sebagai teks, verifikasi privasi jaringan, unit/E2E lulus. |
 | 2026-12-27 | Phase 08 siap ditinjau: empat endpoint, simulasi lokal berdasarkan hash, isolasi QA, proteksi server dan pengujian mock. Live menunggu keputusan produk. |
+| 2026-12-27 | Kesiapan Live Provider (Issue #16): evaluasi provider DEC-10/DEC-11, template keputusan PENDING, konfigurasi server fail-closed, registry kosong, fixture mock, 47 tes baru (total 337 Vitest, 45 Playwright lulus). Adapter nyata dan aktivasi Live tetap BLOCKED. |

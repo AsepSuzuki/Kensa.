@@ -128,3 +128,26 @@ pada fixture `?transport` untuk menguji respons terkendali. Vitest menghubungkan
 client ke service dengan adapter mock. Port 4175 menjalankan SvelteKit
 development untuk `/pratinjau`. Pengujian ini tidak mengukur latensi provider
 eksternal, kapasitas deployment publik atau performa Android.
+
+## Pembaruan Issue #16 — kesiapan Live Provider (27 Desember 2026)
+
+Pemeriksaan ulang setelah penambahan konfigurasi server fail-closed, registry
+provider kosong, fixture mock, dan pengujian LP-001–LP-048:
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Svelte Check | 0 error, 0 warning |
+| ESLint dan Prettier | Lulus |
+| Vitest | **337/337** (290 baseline + 47 tes baru `live-provider-readiness.test.ts`) |
+| Playwright | **45/45**; build produksi diuji dengan environment Live sintetis aktif dan tetap nonaktif |
+| Build `adapter-node` | Lulus |
+| `npm audit` | 1 high, 2 low (temuan lama SvelteKit/cookie; belum diperbaiki) |
+| Audit lisensi | 202 paket, 7 jenis lisensi |
+
+Rincian skenario, bukti privasi, dan keterbatasan ada di
+[phase-08-live-test-results.md](phase-08-live-test-results.md). Evaluasi provider
+dan keputusan yang belum tersedia ada di
+[phase-08-provider-evaluation.md](phase-08-provider-evaluation.md) dan
+[phase-08-provider-decision.md](phase-08-provider-decision.md). Live Providers
+nyata tetap `BLOCKED`; tidak ada provider eksternal yang dipanggil dalam
+pengujian.
