@@ -292,7 +292,14 @@ test('nama file panjang, Unicode, tanpa ekstensi, dan markup tampil sebagai teks
 		if (name === 'README') {
 			await expect(page.locator('.kv dd').nth(3)).toHaveText('Tanpa ekstensi');
 		}
-		await page.getByRole('button', { name: 'Ganti file' }).click();
+		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
+		await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
+		await expect(page.locator('.file-name')).toHaveText(name);
+		await expect(page.locator('dt:text-is("Ukuran") + dd')).toHaveText('3 byte');
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			320
+		);
+		await page.getByRole('button', { name: 'Periksa file lain' }).click();
 	}
 
 	await dropFiles(page, [{ name: 'sintetis:karakter?.txt', content: 'isi', type: 'text/plain' }]);
@@ -325,7 +332,7 @@ test('nama file yang sama dengan fixture tetap Local dengan hash aktual tanpa la
 		await expect(page.locator('.kv dd').nth(4)).toContainText('Local (bawaan)');
 		await expect(page.getByRole('button', { name: 'Mulai analisis lokal' })).toBeEnabled();
 		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 		await expect(page.getByText(expectedHash)).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Mencurigakan' })).toHaveCount(0);
 		await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toHaveCount(0);
@@ -474,7 +481,7 @@ test('analisis lokal: hash SHA-256 aktual, batasan jelas, salin tepat, dan hapus
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
 	await expect(page.getByText(/Pemeriksaan reputasi online nyata\s+belum tersedia/)).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Belum diketahui' })).toBeVisible();
@@ -509,7 +516,7 @@ test('fallback salin manual tetap tersedia saat Clipboard API ditolak (TC-043)',
 		buffer: Buffer.from('abc')
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Salin SHA-256 file' }).click();
 	const manual = page.getByLabel('SHA-256 file untuk disalin manual');
@@ -517,7 +524,7 @@ test('fallback salin manual tetap tersedia saat Clipboard API ditolak (TC-043)',
 	await expect(manual).toHaveValue(HASH_ABC);
 	await expect(page.getByText('Penyalinan otomatis gagal.')).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(HASH_ABC);
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 });
 
 test('hash 10 MB dan 100 MB cocok dengan referensi independen', async ({ page }) => {
@@ -527,7 +534,7 @@ test('hash 10 MB dan 100 MB cocok dengan referensi independen', async ({ page })
 		await page.goto('/');
 		await page.locator('input[type="file"]').setInputFiles(path);
 		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible({
+		await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible({
 			timeout: 45_000
 		});
 		await expect(page.locator('.hash-field code')).toHaveText(sha256Zeros(size));
@@ -561,7 +568,7 @@ test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async (
 		buffer: Buffer.from('pemanasan aset')
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 	await page.getByRole('button', { name: 'Periksa file lain' }).click();
 	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
@@ -585,7 +592,7 @@ test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async (
 		buffer: Buffer.from(content)
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(expectedHash);
 
 	for (const request of requests) {
@@ -634,7 +641,7 @@ test('offline setelah aset termuat: analisis lokal tetap selesai', async ({ page
 			buffer: Buffer.from(marker)
 		});
 		await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-		await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible({
+		await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible({
 			timeout: 15_000
 		});
 		await expect(page.locator('.hash-field code')).toHaveText(expectedHash);

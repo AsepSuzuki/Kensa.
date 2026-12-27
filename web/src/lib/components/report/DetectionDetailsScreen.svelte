@@ -4,29 +4,34 @@
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import type { Scenario } from '$lib/types';
 	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
+	import { formatReputationDate, vendorCategoryLabels } from './reputation-labels';
 
 	let {
 		scenario,
-		simulation,
+		assessment,
 		fileName,
 		onBack,
-		onClear
+		onClear,
+		onNewFile
 	}: {
-		scenario: Scenario;
-		simulation: RiskAssessment | null;
+		scenario: Scenario | null;
+		assessment: RiskAssessment | null;
 		fileName?: string;
 		onBack: () => void;
 		onClear: () => void;
+		onNewFile: () => void;
 	} = $props();
+
+	const reputation = $derived(assessment?.reputation);
 </script>
 
 <div class="detection">
 	<h1 class="type-section-title">Detail deteksi</h1>
 	<p class="type-subtitle detection-sub">
-		<span class="mono file-name">{fileName ?? scenario.file.name}</span>
-		{#if simulation}
+		<span class="mono file-name">{fileName ?? scenario?.file.name}</span>
+		{#if reputation?.source === 'simulation'}
 			<Pill tone="sim">SIMULATION</Pill>
-		{:else}
+		{:else if scenario && !assessment}
 			·
 			<Pill tone="high">{scenario.statusTitle}</Pill>
 			{#if scenario.detectionSummary}<span>· {scenario.detectionSummary}</span>{/if}
@@ -34,19 +39,40 @@
 	</p>
 
 	<Card flat>
-		{#if simulation?.reputation?.kind === 'available'}
+		{#if reputation?.kind === 'available' && reputation.detections?.length}
+			<dl class="kv">
+				<dt>Sumber reputasi</dt>
+				<dd>{reputation.source === 'simulation' ? 'Simulasi lokal' : reputation.provider}</dd>
+				<dt>Analisis reputasi terakhir</dt>
+				<dd>
+					{#if assessment?.lastAnalysisAt}
+						<time datetime={assessment.lastAnalysisAt}>
+							{formatReputationDate(assessment.lastAnalysisAt)}
+						</time>
+						{#if assessment.freshness === 'stale'}(data lama){/if}
+					{:else}
+						Tanggal tidak dapat diverifikasi
+					{/if}
+				</dd>
+			</dl>
 			<ul class="vendor-list">
-				{#each simulation.reputation.detections ?? [] as detection (detection.vendor)}
+				{#each reputation.detections as detection (detection.vendor)}
 					<li class="vendor">
 						<span class="vn">{detection.vendor}</span>
-						<Pill tone={detection.category === 'malicious' ? 'high' : 'susp'}>
-							{detection.category}
+						<Pill
+							tone={detection.category === 'malicious'
+								? 'high'
+								: detection.category === 'suspicious'
+									? 'susp'
+									: 'gray'}
+						>
+							{vendorCategoryLabels[detection.category]}
 						</Pill>
 						<span class="vr">{detection.result}</span>
 					</li>
 				{/each}
 			</ul>
-		{:else if scenario.vendors?.length}
+		{:else if !assessment && scenario?.vendors?.length}
 			<ul class="vendor-list">
 				{#each scenario.vendors as vendor (vendor.name)}
 					<li class="vendor">
@@ -60,7 +86,7 @@
 				<p class="type-small vendor-note">{scenario.vendorNote}</p>
 			{/if}
 		{:else}
-			<p class="type-subtitle">Tidak ada data vendor pada fixture ini.</p>
+			<p class="type-subtitle">Detail vendor tidak tersedia untuk laporan ini.</p>
 		{/if}
 	</Card>
 
@@ -76,6 +102,7 @@
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
 		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
+		<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 	</div>
 </div>
 
@@ -88,7 +115,7 @@
 		margin-bottom: 16px;
 	}
 
-	.file-name {
+	.detection {
 		overflow-wrap: anywhere;
 	}
 

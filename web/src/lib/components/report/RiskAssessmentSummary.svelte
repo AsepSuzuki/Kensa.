@@ -6,6 +6,7 @@
 	import RiskStatusCard from '$lib/components/report/RiskStatusCard.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import type { Coverage, IconName, StatusTone } from '$lib/types';
+	import { formatReputationDate, vendorCategoryLabels } from './reputation-labels';
 
 	let { assessment, simulation = false }: { assessment: RiskAssessment; simulation?: boolean } =
 		$props();
@@ -69,12 +70,12 @@
 			'Satu atau dua vendor melaporkan indikasi mencurigakan. Laporan ini bisa merupakan salah deteksi.',
 		no_detections: 'Tidak ada deteksi malicious atau suspicious. Format file sesuai ekstensi.'
 	};
-	const dateFormatter = new Intl.DateTimeFormat('id-ID', {
-		dateStyle: 'long',
-		timeStyle: 'short',
-		timeZone: 'UTC'
-	});
+	const statisticLabels = Object.entries(vendorCategoryLabels);
 	const status = $derived(levels[assessment.riskLevel]);
+	const reputation = $derived(assessment.reputation);
+	const reputationSource = $derived(
+		reputation?.source === 'simulation' ? 'Simulasi lokal' : reputation?.provider
+	);
 	const { identification, extensionAnalysis, privacyEvidence } = $derived(assessment.localEvidence);
 	const extension = $derived(
 		extensionAnalysis.originalExtension ? `.${extensionAnalysis.originalExtension}` : ''
@@ -93,26 +94,24 @@
 		{...status}
 		simulation={simulation || assessment.reputation?.source === 'simulation'}
 	/>
-	<Card flat>
+	<Card flat class="assessment-evidence">
+		<h2>Dasar penilaian</h2>
 		<dl class="kv">
 			<dt>Cakupan analisis</dt>
 			<dd>{coverageLabels[assessment.coverage]}</dd>
+			{#if reputationSource}
+				<dt>Sumber reputasi</dt>
+				<dd>{reputationSource}</dd>
+			{/if}
 			{#if assessment.respondingVendors !== null}
 				<dt>Vendor yang memberi hasil</dt>
 				<dd>{assessment.respondingVendors}</dd>
-			{/if}
-			{#if assessment.reputation?.kind === 'available'}
-				<dt>Deteksi reputasi</dt>
-				<dd>
-					{assessment.reputation.statistics.malicious} malicious,
-					{assessment.reputation.statistics.suspicious} suspicious
-				</dd>
 			{/if}
 			{#if assessment.lastAnalysisAt}
 				<dt>Analisis reputasi terakhir</dt>
 				<dd>
 					<time datetime={assessment.lastAnalysisAt}>
-						{dateFormatter.format(new Date(assessment.lastAnalysisAt))} UTC
+						{formatReputationDate(assessment.lastAnalysisAt)}
 					</time>
 				</dd>
 			{/if}
@@ -123,17 +122,45 @@
 			{/each}
 			{#each assessment.reputationReasons as reason (reason)}
 				<li>
-					<strong>
-						Reputasi{assessment.reputation ? ` (${assessment.reputation.provider})` : ''}:
-					</strong>
+					<strong>Reputasi{reputationSource ? ` (${reputationSource})` : ''}:</strong>
 					{reputationMessages[reason]}
 				</li>
 			{/each}
 		</ul>
 	</Card>
+	{#if reputation?.kind === 'available'}
+		<Card flat class="assessment-evidence">
+			<h2>Statistik reputasi</h2>
+			<dl class="kv">
+				{#each statisticLabels as [category, label] (category)}
+					<dt>{label}</dt>
+					<dd>{reputation.statistics[category as keyof typeof reputation.statistics]}</dd>
+				{/each}
+				{#if reputation.threatCategory}
+					<dt>Kategori ancaman</dt>
+					<dd>{reputation.threatCategory}</dd>
+				{/if}
+			</dl>
+		</Card>
+	{/if}
 	<RecommendationPanel
 		text={assessment.recommendations.map((code) => recommendationLabels[code]).join(' ')}
 	/>
+	<Card soft class="assessment-evidence">
+		<h2>Batasan analisis</h2>
+		<p class="type-small">
+			Kensa memeriksa nama dan struktur dasar file. Hasil pemeriksaan tidak menjamin file aman.
+			{#if simulation || assessment.reputation?.source === 'simulation'}
+				Data reputasi berasal dari simulasi. Browser tidak mengirim hash ke penyedia reputasi.
+			{:else if assessment.coverage === 'partial'}
+				Pemeriksaan reputasi tidak selesai. Penilaian ini memakai hasil lokal yang tersedia.
+			{:else if assessment.coverage === 'local_only'}
+				Penilaian ini hanya memakai hasil lokal, tanpa data dari penyedia reputasi.
+			{:else}
+				Data reputasi hanya mencakup laporan yang tersedia untuk hash file ini.
+			{/if}
+		</p>
+	</Card>
 </section>
 
 <style>
@@ -148,5 +175,16 @@
 		padding-inline-start: 20px;
 		font-size: 0.84375rem;
 		line-height: 1.55;
+	}
+
+	.assessment :global(.assessment-evidence) {
+		margin-bottom: 0;
+	}
+
+	h2 {
+		margin: 0 0 8px;
+		font-size: 1rem;
+		font-weight: 600;
+		color: var(--color-strong);
 	}
 </style>

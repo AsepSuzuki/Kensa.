@@ -489,34 +489,37 @@ BLOCKED; jangan menandainya selesai pada issue kesiapan ini.
 - [x] Panel rekomendasi
 - [x] Tampilan detail file dan detail vendor (prototipe)
 - [x] Tampilan laporan parsial dan batasan analisis
-- [ ] Menghubungkan laporan dengan hasil analisis sebenarnya (bukan fixture)
-- [ ] Menampilkan nama dan ukuran file aktual
-- [ ] Menampilkan format teridentifikasi dan status identifikasi
-- [ ] Menampilkan SHA-256 aktual
-- [ ] Menampilkan sumber dan bukti untuk setiap temuan
-- [ ] Menampilkan cakupan analisis (`local_only`/`local_and_reputation`/`partial`)
-- [ ] Menampilkan statistik reputasi dan tanggal analisis bila tersedia
-- [ ] Menampilkan batasan analisis secara eksplisit
-- [ ] Menampilkan tombol Detail file / Detail deteksi pada hasil yang relevan
-- [ ] Menampilkan tombol Hapus hasil dan Periksa file lain pada seluruh laporan
-- [ ] Mempertahankan identitas laporan saat berpindah ke halaman detail
-- [ ] Memastikan tidak ada klaim jaminan keamanan mutlak ("100% aman")
+- [x] Menghubungkan laporan dengan hasil analisis sebenarnya (bukan fixture)
+- [x] Menampilkan nama dan ukuran file aktual
+- [x] Menampilkan format teridentifikasi dan status identifikasi
+- [x] Menampilkan SHA-256 aktual
+- [x] Menampilkan sumber dan bukti untuk setiap temuan
+- [x] Menampilkan cakupan analisis (`local_only`/`local_and_reputation`/`partial`)
+- [x] Menampilkan statistik reputasi dan tanggal analisis bila tersedia
+- [x] Menampilkan batasan analisis secara eksplisit
+- [x] Menampilkan tombol Detail file / Detail deteksi pada hasil yang relevan
+- [x] Menampilkan tombol Hapus hasil dan Periksa file lain pada seluruh laporan
+- [x] Mempertahankan identitas laporan saat berpindah ke halaman detail
+- [x] Memastikan tidak ada klaim jaminan keamanan mutlak ("100% aman")
 
 ### 9.2 Kode rekomendasi
 
-- [ ] `verify_source` — Pastikan sumber file dapat dipercaya
-- [ ] `avoid_install` — Jangan instal aplikasi ini
-- [ ] `do_not_open` — Jangan buka file ini
-- [ ] `delete_file` — Hapus file dari perangkat
-- [ ] `check_extension` — Periksa ketidaksesuaian ekstensi file
-- [ ] `rescan_later` — Periksa ulang di lain waktu
-- [ ] `no_action_needed` — Tidak ada tindakan khusus, tetap berhati-hati
+- [x] `verify_source` — Pastikan sumber file dapat dipercaya
+- [x] `avoid_install` — Jangan instal aplikasi ini
+- [x] `do_not_open` — Jangan buka file ini
+- [x] `delete_file` — Hapus file dari perangkat
+- [x] `check_extension` — Periksa ketidaksesuaian ekstensi file
+- [x] `rescan_later` — Periksa ulang di lain waktu
+- [x] `no_action_needed` — Tidak ada tindakan khusus, tetap berhati-hati
 
 Rekomendasi dari backend bersifat saran; rekomendasi lokal yang lebih ketat
 tidak boleh dilemahkan, dan hasil gabungan dideduplikasi oleh client.
 
 **Kriteria selesai:** seluruh layar laporan P0 (SCR-05–SCR-10, SCR-14,
 SCR-15) menampilkan data dari engine nyata dengan bukti dan rekomendasi.
+
+**Bukti Phase 09:** [alur dan sumber data](docs/phase-09-security-report.md),
+[hasil pengujian dan tangkapan layar](docs/phase-09-test-results.md).
 
 ---
 

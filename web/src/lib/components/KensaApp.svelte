@@ -6,7 +6,7 @@
 	import PreviewBar from '$lib/components/preview/PreviewBar.svelte';
 	import DetectionDetailsScreen from '$lib/components/report/DetectionDetailsScreen.svelte';
 	import FileDetailsScreen from '$lib/components/report/FileDetailsScreen.svelte';
-	import LocalPartialScreen from '$lib/components/report/LocalPartialScreen.svelte';
+	import ActiveReportScreen from '$lib/components/report/ActiveReportScreen.svelte';
 	import PartialScreen from '$lib/components/report/PartialScreen.svelte';
 	import ReportScreen from '$lib/components/report/ReportScreen.svelte';
 	import SimulationScreen from '$lib/components/report/SimulationScreen.svelte';
@@ -76,14 +76,24 @@
 	$effect(() => {
 		const current = app.screen;
 		if (current === lastScreen) return;
+		const previous = lastScreen;
 		lastScreen = current;
 		if (current === 'consent' || app.pendingConsent) return;
-		document.getElementById('konten')?.focus({ preventScroll: true });
+		const main = document.getElementById('konten');
+		const returningToReport =
+			current === 'report' || current === 'partial' || current === 'simulation';
+		const opener = returningToReport
+			? main?.querySelector<HTMLElement>(`[data-report-detail="${previous}"]`)
+			: null;
+		(opener ?? main)?.focus();
 	});
 
 	const copy = (text: string) => app.copyToClipboard(text);
 	const previewScenario = $derived(app.preview ? app.scenario : null);
 	const simulation = $derived(app.simulationAssessment);
+	const canSimulate = $derived(
+		app.preview && app.analysisState.status === 'local_ready' && !app.isSimulation
+	);
 </script>
 
 <AppShell
@@ -144,7 +154,25 @@
 			onCancel={() => app.cancelAnalysis()}
 			onClear={() => app.clearResults()}
 		/>
-	{:else if import.meta.env.DEV && (app.screen === 'report' || app.screen === 'consent')}
+	{:else if (app.screen === 'report' || app.screen === 'partial' || app.screen === 'simulation') && app.localHash && app.selectedFile && app.reportAssessment}
+		<ActiveReportScreen
+			metadata={app.selectedFile}
+			result={app.localHash}
+			assessment={app.reportAssessment}
+			error={app.localPartial?.error}
+			onCopy={copy}
+			onDetails={() => app.openDetails()}
+			onDetection={app.canOpenDetection ? () => app.openDetection() : undefined}
+			onConsent={app.offersReputation
+				? (event) => openConsent(event, () => app.openConsent())
+				: undefined}
+			onSimulate={canSimulate ? () => app.simulateFile() : undefined}
+			onRetry={(event) => openConsent(event, () => app.retryReputation())}
+			onLocal={() => app.useLocalResult()}
+			onClear={() => app.clearResults()}
+			onNewFile={() => app.newFile()}
+		/>
+	{:else if import.meta.env.DEV && app.preview && (app.screen === 'report' || app.screen === 'consent')}
 		<ReportScreen
 			scenario={app.scenario}
 			statusIcon={app.statusIcon}
@@ -171,47 +199,31 @@
 			onToggleApk={(value) => app.setApkPreview(value)}
 			selection={app.selection}
 			localResult={app.localHash}
-			assessment={simulation ?? app.riskAssessment}
+			assessment={app.reportAssessment}
 			simulating={app.simulatingFile}
-			onSimulate={app.preview && app.analysisState.status === 'local_ready' && !app.isSimulation
-				? () => app.simulateFile()
-				: undefined}
+			onSimulate={canSimulate ? () => app.simulateFile() : undefined}
 		/>
-	{:else if import.meta.env.DEV && app.screen === 'detection'}
+	{:else if app.screen === 'detection' && (app.canOpenDetection || (import.meta.env.DEV && app.preview && !app.localHash))}
 		<DetectionDetailsScreen
-			scenario={app.scenario}
-			{simulation}
-			fileName={app.selectedFile?.name}
+			scenario={app.localHash ? null : previewScenario}
+			assessment={app.reportAssessment}
+			fileName={app.localHash ? app.selectedFile?.name : undefined}
 			onBack={() => app.backToReport()}
 			onClear={() => app.clearResults()}
+			onNewFile={() => app.newFile()}
 		/>
-	{:else if app.screen === 'partial'}
-		{#if app.localPartial && app.riskAssessment}
-			<LocalPartialScreen
-				metadata={app.localPartial.metadata}
-				result={app.localPartial.result}
-				assessment={app.riskAssessment}
-				error={app.localPartial.error}
-				onCopy={copy}
-				onRetry={(event) => openConsent(event, () => app.retryReputation())}
-				onLocal={() => app.useLocalResult()}
-				onClear={() => app.clearResults()}
-				onNewFile={() => app.newFile()}
-			/>
-		{:else if import.meta.env.DEV}
-			<PartialScreen
-				scenario={app.scenario}
-				onRetry={() => app.retryReputation()}
-				onLocal={() => app.backToReport()}
-				onDetails={() => app.openDetails()}
-				onNewFile={() => app.newFile()}
-				onClear={() => app.clearResults()}
-			/>
-		{/if}
+	{:else if import.meta.env.DEV && app.preview && app.screen === 'partial'}
+		<PartialScreen
+			scenario={app.scenario}
+			onRetry={() => app.retryReputation()}
+			onLocal={() => app.backToReport()}
+			onDetails={() => app.openDetails()}
+			onNewFile={() => app.newFile()}
+			onClear={() => app.clearResults()}
+		/>
 	{:else if import.meta.env.DEV && app.screen === 'simulation' && simulation}
 		<SimulationScreen
 			assessment={simulation}
-			actual={app.selectedFile}
 			onDetection={() => app.openDetection()}
 			scenario={app.scenario}
 			simScenarioId={app.simScenarioId}

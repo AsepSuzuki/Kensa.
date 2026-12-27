@@ -174,10 +174,9 @@
 		</Card>
 
 		<div class="btnrow">
+			<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
 			{#if onSimulate}
 				<Button variant="ghost" onclick={onSimulate}>Simulasikan reputasi</Button>
-			{:else if simulating}
-				<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
 			{/if}
 			{#if onConsent}
 				<Button variant="ghost" onclick={onConsent}>Periksa reputasi online</Button>

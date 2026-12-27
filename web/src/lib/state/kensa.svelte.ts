@@ -234,6 +234,13 @@ export class KensaController {
 		}
 	});
 
+	reportAssessment = $derived(this.simulationAssessment ?? this.riskAssessment);
+
+	canOpenDetection = $derived(
+		this.reportAssessment?.reputation?.kind === 'available' &&
+			Boolean(this.reportAssessment.reputation.detections?.length)
+	);
+
 	localError = $derived<LocalAnalysisError | null>(
 		this.usePreviewProgress
 			? null
@@ -562,7 +569,7 @@ export class KensaController {
 					this.analysisState.status === 'local_ready' &&
 					this.analysisState.analysisId === analysisId
 				) {
-					this.screen = 'details';
+					this.screen = 'report';
 				}
 			},
 			onError: (error) => {
@@ -648,18 +655,20 @@ export class KensaController {
 	}
 
 	openDetails() {
+		if (!this.localHash && !this.preview) return;
 		this.stopPreviewTimer();
 		this.simulationDetails = this.screen === 'simulation';
 		this.screen = 'details';
 	}
 
 	openDetection() {
-		if (this.isSimulation) {
-			this.simulationDetails = true;
+		if (this.localHash || this.isSimulation) {
+			if (!this.canOpenDetection) return;
+			this.simulationDetails = this.isSimulation;
 			this.screen = 'detection';
 			return;
 		}
-		if (this.analysisState.status !== 'idle') return;
+		if (!this.preview || this.analysisState.status !== 'idle') return;
 		this.stopPreviewTimer();
 		if (!this.scenario.vendors?.length) this.scenarioId = 'high-risk';
 		this.screen = 'detection';
@@ -689,7 +698,6 @@ export class KensaController {
 	declineConsent(consent = this.pendingConsent) {
 		if (!consent || this.analysisState !== consent) return;
 		this.dispatch({ type: 'DECLINE_CONSENT' });
-		this.screen = 'details';
 	}
 
 	approveConsent(consent = this.pendingConsent) {
@@ -700,7 +708,6 @@ export class KensaController {
 	dismissConsent(consent = this.pendingConsent) {
 		if (!consent || this.analysisState !== consent) return;
 		this.dispatch({ type: 'DISMISS_CONSENT' });
-		this.screen = 'details';
 	}
 
 	closePreviewConsent() {
@@ -765,7 +772,7 @@ export class KensaController {
 						requestId,
 						reputation
 					});
-					this.screen = 'details';
+					this.screen = 'report';
 				},
 				onFailure: (failure) => {
 					if (!matches()) return;
@@ -812,7 +819,7 @@ export class KensaController {
 			next.status === 'local_ready' &&
 			(this.screen === 'partial' || this.screen === 'progress')
 		) {
-			this.screen = 'details';
+			this.screen = 'report';
 		}
 	}
 
@@ -826,7 +833,7 @@ export class KensaController {
 			}
 			this.cleanupActiveProcess();
 			this.dispatch({ type: 'RETRY_REPUTATION', provider });
-			this.screen = 'details';
+			this.screen = 'report';
 			return;
 		}
 		this.showToast(
@@ -845,7 +852,7 @@ export class KensaController {
 			return;
 		}
 		if (this.analysisState.status !== 'idle' && this.analysisState.status !== 'cancelled') {
-			if (hasAnalysisResult(this.analysisState)) this.screen = 'details';
+			if (hasAnalysisResult(this.analysisState)) this.screen = 'report';
 			return;
 		}
 		this.screen = this.scenario.simulation ? 'simulation' : 'report';

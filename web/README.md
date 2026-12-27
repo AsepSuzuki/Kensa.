@@ -1,10 +1,10 @@
-# Kensa Web: Backend API & Simulation (Phase 08)
+# Kensa Web: Laporan Keamanan (Phase 09)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
 
 > Di `/`, Kensa mengenali format file, memeriksa ekstensi, dan menghitung
-> SHA-256 di perangkat pengguna. Detail file menjelaskan tingkat risiko dari
+> SHA-256 di perangkat pengguna. Ringkasan laporan menjelaskan tingkat risiko dari
 > temuan lokal, batas cakupan, dan tindakan yang disarankan. Skenario
 > reputasi di `/pratinjau` memakai data sintetis. Tidak ada hash yang dikirim.
 
@@ -37,20 +37,30 @@ PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
 
 Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 
+## Laporan keamanan (Phase 09)
+
+Setelah analisis lokal, ringkasan menampilkan risiko, cakupan, bukti, saran,
+dan SHA-256 yang bisa disalin. Buka **Detail file** untuk melihat metadata
+lengkap. **Detail deteksi** muncul hanya jika ada daftar vendor. Tindakan
+**Hapus hasil** dan **Periksa file lain** kembali ke Scanner.
+
+- [Alur dan sumber data laporan](../docs/phase-09-security-report.md)
+- [Hasil pengujian dan tangkapan layar](../docs/phase-09-test-results.md)
+
 ## Rute
 
-| Rute                                | Isi                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `/`                                 | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256), dengan batal/hapus |
-| `/pratinjau`                        | Halaman QA khusus pengembangan (404 di produksi)                                                       |
-| `/api/v1/health`, `/api/v1/version` | Status layanan dan versi paket                                                                         |
-| `/api/v1/providers/status`          | Ketersediaan penyedia, nonaktif secara default                                                         |
-| `/api/v1/reputation`                | POST JSON berisi satu field `sha256`. Tanpa penyedia, input valid menghasilkan 503.                    |
+| Rute                                | Isi                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `/`                                 | Scanner → File terpilih → Analisis lokal → Laporan keamanan → Detail file           |
+| `/pratinjau`                        | Halaman QA khusus pengembangan (404 di produksi)                                    |
+| `/api/v1/health`, `/api/v1/version` | Status layanan dan versi paket                                                      |
+| `/api/v1/providers/status`          | Ketersediaan penyedia, nonaktif secara default                                      |
+| `/api/v1/reputation`                | POST JSON berisi satu field `sha256`. Tanpa penyedia, input valid menghasilkan 503. |
 
 ### API dan Simulation (Phase 08)
 
 Di `/pratinjau`, pilih file, jalankan analisis lokal, lalu pilih **Simulasikan
-reputasi** pada Detail file. Browser mencari hash Worker di tabel sintetis.
+reputasi** pada laporan. Browser mencari hash Worker di tabel sintetis.
 Hash asing menghasilkan **Belum diketahui** tanpa statistik vendor. Halaman `/`
 tetap lokal.
 
@@ -256,8 +266,7 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 ## Batasan / langkah berikut (belum dikerjakan)
 
 - Pemeriksaan izin atau sertifikat APK lanjutan.
-- Provider nyata (DEC-10 dan DEC-11), laporan keamanan lengkap (Phase 09)
-  dan riwayat sesi (FR-008).
+- Provider nyata (DEC-10, DEC-11, dan issue #17) serta riwayat sesi (FR-008).
 - PWA/service worker, Android, dan pengujian performa perangkat mobile acuan
   (target mobile belum diverifikasi).
 

@@ -35,6 +35,7 @@ test('TC-001/002/003/017/027/045: nama, MIME dan ekstensi ganda pada layar 320 p
 	] as const) {
 		await inspect(page, name, bytes);
 		await expect(page.getByText(format, { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Detail file' }).click();
 		await expect(page.getByText(comparison, { exact: true }).last()).toBeVisible();
 		await expect(page.getByText('Ekstensi ganda menyesatkan.')).toHaveCount(
 			name.endsWith('.apk') ? 1 : 0
@@ -106,6 +107,7 @@ test('TC-009/016/040: ZIP biasa diseret saat offline, nama entri tetap privat', 
 	);
 	await start(page);
 	await expect(page.getByText('ZIP Archive', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Detail file' }).click();
 	await expect(page.getByText('Tidak dapat dibandingkan', { exact: true })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(
 		createHash('sha256').update(bytes).digest('hex')

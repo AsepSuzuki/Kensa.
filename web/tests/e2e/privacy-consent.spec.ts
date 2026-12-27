@@ -51,7 +51,7 @@ async function analyze(page: Page, name = `${marker}.jpg`) {
 		buffer: apk
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 	await expect(page.locator('.hash-field code')).toHaveText(hash);
 }
 

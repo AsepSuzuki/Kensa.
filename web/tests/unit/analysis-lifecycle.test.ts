@@ -55,10 +55,29 @@ describe('Analysis lifecycle terintegrasi', () => {
 			status: 'local_ready',
 			result: { sha256: HASH_A }
 		});
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
 		expect(controller.selection?.source).toBe('local');
 		if (controller.selection?.source === 'local') expect(controller.selection.file).toBeNull();
+		controller.destroy();
+	});
+
+	it('membuka detail dan kembali dengan identitas laporan yang sama tanpa Worker baru', () => {
+		const { controller, workers } = setup();
+		controller.acceptFiles([new File(['abc'], 'catatan.txt')]);
+		controller.startAnalysis();
+		const worker = workers[0];
+		worker.emit(completeMessage(worker.latestJobId(), HASH_A, 3));
+		const reportState = controller.analysisState;
+
+		controller.openDetection();
+		expect(controller.screen).toBe('report');
+		controller.openDetails();
+		expect(controller.screen).toBe('details');
+		controller.backToReport();
+		expect(controller.screen).toBe('report');
+		expect(controller.analysisState).toBe(reportState);
+		expect(workers).toHaveLength(1);
 		controller.destroy();
 	});
 
@@ -97,7 +116,7 @@ describe('Analysis lifecycle terintegrasi', () => {
 
 		emitComplete(workers[1], HASH_B);
 		expect(controller.localHash?.sha256).toBe(HASH_B);
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		controller.destroy();
 	});
 

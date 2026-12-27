@@ -126,7 +126,7 @@ describe('KensaController pemilihan file', () => {
 			totalBytes: 3
 		});
 
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.progressPhase).toBe('done');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
 		expect(controller.selection?.source).toBe('local');
@@ -219,7 +219,7 @@ describe('KensaController pemilihan file', () => {
 			bytesProcessed: 3,
 			totalBytes: 3
 		});
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.localHash?.sha256).toBe(HASH_B);
 		controller.destroy();
 	});
