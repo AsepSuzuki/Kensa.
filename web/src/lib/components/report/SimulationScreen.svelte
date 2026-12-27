@@ -2,15 +2,14 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import type { Scenario, ScenarioId, SelectedFile } from '$lib/types';
-	import { formatBytes, scenarioFileSummary } from '$lib/utils/format';
+	import type { Scenario, ScenarioId } from '$lib/types';
+	import { scenarioFileSummary } from '$lib/utils/format';
 	import { SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
 	import RiskAssessmentSummary from '$lib/components/report/RiskAssessmentSummary.svelte';
 	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
 
 	let {
 		scenario,
-		actual,
 		assessment,
 		onDetection,
 		simScenarioId,
@@ -20,7 +19,6 @@
 		onClear
 	}: {
 		scenario: Scenario;
-		actual: SelectedFile | null;
 		assessment: RiskAssessment;
 		onDetection: () => void;
 		simScenarioId: ScenarioId;
@@ -35,10 +33,10 @@
 
 <div class="simulation">
 	<div class="filerow">
-		<div class="fileic" aria-hidden="true">{actual ? 'SIM' : scenario.file.formatCode}</div>
+		<div class="fileic" aria-hidden="true">{scenario.file.formatCode}</div>
 		<div class="filemeta">
-			<h1 class="fn">{actual?.name ?? scenario.file.name}</h1>
-			<div class="fm">{actual ? formatBytes(actual.sizeBytes) : scenarioFileSummary(scenario)}</div>
+			<h1 class="fn">{scenario.file.name}</h1>
+			<div class="fm">{scenarioFileSummary(scenario)}</div>
 		</div>
 	</div>
 	<p class="sim-head type-small">
@@ -48,35 +46,35 @@
 
 	<RiskAssessmentSummary {assessment} simulation />
 
-	{#if !actual}
-		<Card flat>
-			<h3>Skenario demo</h3>
-			<div class="scenario-list" role="group" aria-label="Pilih skenario simulasi">
-				{#each options as option (option.id)}
-					<Button
-						variant="ghost"
-						class="scenario-btn"
-						aria-pressed={option.id === simScenarioId}
-						onclick={() => onChoose(option.id)}
-					>
-						{#if option.id === simScenarioId}
-							<Icon name="check" size={15} />
-						{/if}
-						<span>{option.label}</span>
-					</Button>
-				{/each}
-			</div>
-			<p class="type-small scenario-note">
-				Untuk menguji file sendiri, pilih Periksa file lain. Setelah analisis lokal, pilih
-				Simulasikan reputasi.
-			</p>
-		</Card>
-	{/if}
+	<Card flat>
+		<h3>Skenario demo</h3>
+		<div class="scenario-list" role="group" aria-label="Pilih skenario simulasi">
+			{#each options as option (option.id)}
+				<Button
+					variant="ghost"
+					class="scenario-btn"
+					aria-pressed={option.id === simScenarioId}
+					onclick={() => onChoose(option.id)}
+				>
+					{#if option.id === simScenarioId}
+						<Icon name="check" size={15} />
+					{/if}
+					<span>{option.label}</span>
+				</Button>
+			{/each}
+		</div>
+		<p class="type-small scenario-note">
+			Untuk menguji file sendiri, pilih Periksa file lain. Setelah analisis lokal, pilih Simulasikan
+			reputasi.
+		</p>
+	</Card>
 
 	<div class="btnrow">
-		<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+		<Button variant="ghost" data-report-detail="details" onclick={onDetails}>Detail file</Button>
 		{#if assessment.reputation?.kind === 'available' && assessment.reputation.detections?.length}
-			<Button variant="ghost" onclick={onDetection}>Detail deteksi</Button>
+			<Button variant="ghost" data-report-detail="detection" onclick={onDetection}>
+				Detail deteksi
+			</Button>
 		{/if}
 		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 		<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>

@@ -96,4 +96,10 @@
 		color: var(--color-muted);
 		overflow-wrap: anywhere;
 	}
+
+	@media (max-width: 640px) {
+		.copy-btn {
+			min-height: 44px;
+		}
+	}
 </style>

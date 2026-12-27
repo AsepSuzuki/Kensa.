@@ -60,7 +60,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.declineConsent();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.riskAssessment).toMatchObject({
 			coverage: 'local_only',
 			reputationReasons: ['declined']
@@ -70,7 +70,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.requestReputation();
 		controller.dismissConsent();
 		expect(controller.analysisState.status).toBe('local_ready');
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.riskAssessment?.reputationReasons).toEqual(['not_requested']);
 		expect(client?.calls).toHaveLength(0);
 		controller.destroy();
@@ -103,7 +103,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 			result: { sha256: HASH_A },
 			reputation: { provider: 'mock' }
 		});
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
 		controller.destroy();
 	});
@@ -128,7 +128,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.useLocalResult();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		controller.destroy();
 	});
 
@@ -266,7 +266,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 			status: 'completed',
 			reputation: { provider: 'baru' }
 		});
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		controller.destroy();
 	});
 
@@ -325,7 +325,7 @@ describe('Consent dan Reputation Lookup (mock)', () => {
 		controller.approveConsent();
 		expect(controller.analysisState.status).toBe('local_ready');
 		expect(controller.localHash?.sha256).toBe(HASH_A);
-		expect(controller.screen).toBe('details');
+		expect(controller.screen).toBe('report');
 		expect(controller.toast?.message).toBe('Pemeriksaan reputasi online belum tersedia.');
 		controller.destroy();
 	});

@@ -88,7 +88,7 @@ it.each([
 	expect(controller.riskAssessment).toMatchObject({ riskLevel: 'suspicious', coverage: 'partial' });
 
 	controller.retryReputation();
-	expect(controller.screen).toBe('details');
+	expect(controller.screen).toBe('report');
 	expect(controller.isAwaitingConsent).toBe(true);
 	controller.approveConsent();
 	analyze('undangan.apk');

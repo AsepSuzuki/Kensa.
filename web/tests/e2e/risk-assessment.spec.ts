@@ -10,7 +10,7 @@ async function analyze(page: Page, name: string, buffer: Buffer) {
 		buffer
 	});
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
-	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Laporan keamanan' })).toBeVisible();
 }
 
 test('penilaian lokal memakai isi dan nama file aktif pada 320 px', async ({ page }) => {
@@ -67,7 +67,8 @@ test('TC-014/023/041/042: ringkasan QA dihitung dari fakta sintetis, tanpa reque
 	await expect(
 		assessment.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })
 	).toBeVisible();
-	await expect(assessment.getByText('5 malicious, 0 suspicious')).toBeVisible();
+	await expect(assessment.locator('dt:has-text("Berbahaya (malicious)") + dd')).toHaveText('5');
+	await expect(assessment.locator('dt:has-text("Mencurigakan (suspicious)") + dd')).toHaveText('0');
 
 	await page.getByRole('button', { name: 'PDF dengan laporan lama' }).click();
 	await expect(
@@ -80,7 +81,8 @@ test('TC-014/023/041/042: ringkasan QA dihitung dari fakta sintetis, tanpa reque
 	await expect(
 		assessment.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })
 	).toBeVisible();
-	await expect(assessment.getByText('5 malicious, 0 suspicious')).toBeVisible();
+	await expect(assessment.locator('dt:has-text("Berbahaya (malicious)") + dd')).toHaveText('5');
+	await expect(assessment.locator('dt:has-text("Mencurigakan (suspicious)") + dd')).toHaveText('0');
 	await expect(assessment.locator('time')).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
 	await expect(assessment.getByText(/Usia laporan melebihi 30 hari/)).toBeVisible();
 	await expect(assessment.getByText(/Periksa ulang di lain waktu/)).toBeVisible();
@@ -92,7 +94,7 @@ test('TC-014/023/041/042: ringkasan QA dihitung dari fakta sintetis, tanpa reque
 	).toBeVisible();
 	await expect(assessment.getByText(/Hash file ini tidak ditemukan/)).toBeVisible();
 	await expect(assessment.getByText('Vendor yang memberi hasil')).toHaveCount(0);
-	await expect(assessment.getByText('Deteksi reputasi')).toHaveCount(0);
+	await expect(assessment.getByRole('heading', { name: 'Statistik reputasi' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Detail file' }).click();
 	await expect(
 		assessment.getByRole('heading', { name: /Belum diketahui.*SIMULATION/ })

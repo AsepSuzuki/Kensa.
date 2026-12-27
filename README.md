@@ -3,10 +3,11 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: Phase 08, Backend API & Simulation.** Pilih satu file berukuran
+**Status: Phase 09, integrasi laporan keamanan.** Pilih satu file berukuran
 1–100.000.000 byte di `/`. Kensa memeriksa format dan ekstensi file, lalu
-menghitung SHA-256 di Web Worker. Detail file menampilkan penilaian risiko,
-cakupan, bukti lokal, saran, dan hash yang bisa disalin. Pengguna bisa
+menghitung SHA-256 di Web Worker. Ringkasan laporan menampilkan penilaian risiko,
+cakupan, bukti lokal, saran, dan hash yang bisa disalin. **Detail file** menunjukkan
+metadata dan dasar identifikasi dari pemeriksaan yang sama. Pengguna bisa
 membatalkan pemeriksaan, mencoba ulang setelah gagal, atau menghapus hasil
 dari sesi. Isi, metadata, dan hash tetap di perangkat.
 
@@ -78,4 +79,6 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Cara menguji Simulation berdasarkan hash](docs/phase-08-simulation.md)
 - [Hasil pengujian Phase 08](docs/phase-08-test-results.md)
 - [Hasil pengujian kesiapan Live/mock](docs/phase-08-live-test-results.md)
+- [Integrasi laporan keamanan Phase 09](docs/phase-09-security-report.md)
+- [Hasil pengujian Phase 09](docs/phase-09-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)

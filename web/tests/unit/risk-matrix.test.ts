@@ -6,7 +6,7 @@ import {
 	type ReputationInput,
 	type RiskAssessment
 } from '$lib/analysis/risk/assess-risk';
-import { readReputationReport } from '$lib/analysis/risk/reputation';
+import { readReputationReport, recommendationLabels } from '$lib/analysis/risk/reputation';
 import { local, NOW, report } from '../fixtures/risk-assessment';
 
 const localOnly = { kind: 'not_requested' } as const;
@@ -133,6 +133,18 @@ describe('MVP §8.3 — matriks risiko', () => {
 		expect(assessRisk(hiddenApk, { kind: 'failed' }, NOW)).toMatchObject({
 			riskLevel: 'suspicious',
 			coverage: 'partial'
+		});
+	});
+
+	it('menerjemahkan ketujuh kode rekomendasi laporan sesuai FR-005', () => {
+		expect(recommendationLabels).toEqual({
+			verify_source: 'Pastikan sumber file dapat dipercaya.',
+			avoid_install: 'Jangan instal aplikasi ini.',
+			do_not_open: 'Jangan buka file ini.',
+			delete_file: 'Hapus file dari perangkat.',
+			check_extension: 'Periksa ketidaksesuaian ekstensi file.',
+			rescan_later: 'Periksa ulang di lain waktu.',
+			no_action_needed: 'Tidak ada tindakan khusus. Tetap berhati-hati.'
 		});
 	});
 

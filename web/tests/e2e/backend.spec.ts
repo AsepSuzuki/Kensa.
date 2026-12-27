@@ -121,11 +121,12 @@ test('TC-014/019/041/042: Worker aktual, detail, tiga ulangan, offline dan hash 
 		await simulate.focus();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })).toBeVisible();
-		await expect(page.getByText('5 malicious, 0 suspicious')).toBeVisible();
+		await expect(page.locator('dt:has-text("Berbahaya (malicious)") + dd')).toHaveText('5');
+		await expect(page.locator('dt:has-text("Mencurigakan (suspicious)") + dd')).toHaveText('0');
 		if (i === 0) await accessibility(page);
 		await page.getByRole('button', { name: 'Detail deteksi' }).click();
 		await expect(page.getByText('Vendor contoh 5')).toBeVisible();
-		await expect(page.locator('.detection').getByText('SIMULATION')).toBeVisible();
+		await expect(page.locator('.detection').getByText('SIMULATION', { exact: true })).toBeVisible();
 		if (i === 0) await accessibility(page);
 		await page.getByRole('button', { name: 'Kembali ke laporan' }).click();
 		await page.getByRole('button', { name: 'Detail file' }).click();
@@ -144,10 +145,13 @@ test('TC-014/019/041/042: Worker aktual, detail, tiga ulangan, offline dan hash 
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Periksa file lain' }).click();
 	await analyze(page, bytes, 'nama-baru.png');
+	await page.getByRole('button', { name: 'Detail file' }).click();
 	await expect(page.getByText('Tidak sesuai', { exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Informasi tambahan' })).toBeVisible();
+	await page.getByRole('button', { name: 'Kembali ke laporan' }).click();
 	await page.getByRole('button', { name: 'Simulasikan reputasi' }).click();
-	await expect(page.getByText('5 malicious, 0 suspicious')).toBeVisible();
+	await expect(page.locator('dt:has-text("Berbahaya (malicious)") + dd')).toHaveText('5');
+	await expect(page.locator('dt:has-text("Mencurigakan (suspicious)") + dd')).toHaveText('0');
 	await expect(page.getByText(/nama file memakai ekstensi \.png/)).toBeVisible();
 	for (const r of requests) {
 		expect(r.method()).toBe('GET');
@@ -232,6 +236,16 @@ test('TC-007/008/012/034/037: transport mock, consent unik, batas, gagal, respon
 		await expect(page.locator('.hash-field code')).toHaveText(hash);
 		await expect(page.getByText('SIMULATION', { exact: true })).toHaveCount(0);
 		if (i === 0) await accessibility(page);
+		if (i === 1) {
+			const details = page.getByRole('button', { name: 'Detail file' });
+			await details.click();
+			await expect(page.locator('.hash-field code')).toHaveText(hash);
+			await expect(page.getByText('Parsial', { exact: true })).toBeVisible();
+			await page.getByRole('button', { name: 'Kembali ke laporan' }).click();
+			await expect(details).toBeFocused();
+			await expect(page.getByRole('alert')).toContainText(messages[i]);
+			expect(calls).toHaveLength(i + 1);
+		}
 		await page.getByRole('button', { name: 'Coba lagi reputasi' }).click();
 	}
 	await expect(page.getByText(/Hash file ini tidak ditemukan/)).toBeVisible();
@@ -245,4 +259,85 @@ test('TC-007/008/012/034/037: transport mock, consent unik, batas, gagal, respon
 		expect(JSON.stringify(headers)).not.toContain(hash);
 		expect(JSON.stringify(headers)).not.toContain(fileName);
 	}
+});
+
+test('laporan dari mock HTTP: retry dengan izin baru, daftar deteksi parsial dan kembali tanpa lookup', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	const provider = { id: 'mock', name: 'Penyedia uji HTTP' };
+	const etag = `"${encodeURIComponent(JSON.stringify([provider.id, provider.name]))}"`;
+	const timestamp = new Date().toISOString();
+	const vendor = '<b>Vendor uji</b>';
+	const calls: Request[] = [];
+	await page.route('**/api/v1/providers/status', (route) =>
+		route.fulfill({ json: { available: true, provider }, headers: { etag } })
+	);
+	await page.route('**/api/v1/reputation', (route) => {
+		calls.push(route.request());
+		if (calls.length === 1) {
+			return route.fulfill({
+				status: 504,
+				json: { status: 'error', error: { code: 'provider_timeout', message: 'timeout' } }
+			});
+		}
+		return route.fulfill({
+			json: {
+				status: 'completed',
+				source: 'live',
+				provider: provider.id,
+				lastAnalysisAt: timestamp,
+				statistics: {
+					malicious: 5,
+					suspicious: 0,
+					undetected: 24,
+					harmless: 1,
+					unsupported: 2,
+					timeout: 3,
+					confirmedTimeout: 4,
+					failure: 5
+				},
+				detections: [{ vendor, result: 'Deteksi sintetis', category: 'malicious' }],
+				reputationRecommendations: ['delete_file', 'delete_file', 'no_action_needed']
+			}
+		});
+	});
+
+	await page.goto(fixture);
+	await analyze(page);
+	await page.getByRole('button', { name: 'Periksa reputasi online' }).click();
+	const approve = page.getByRole('button', { name: 'Lanjutkan pemeriksaan online' });
+	await approve.click();
+	await expect(page.getByRole('heading', { name: 'Laporan parsial' })).toBeVisible();
+	await expect(page.getByRole('alert')).toContainText('melebihi batas waktu');
+	await page.getByRole('button', { name: 'Coba lagi reputasi' }).click();
+	await expect(page.getByRole('dialog')).toContainText(provider.name);
+	expect(calls).toHaveLength(1);
+	await approve.click();
+
+	await expect(page.getByRole('heading', { name: 'Risiko tinggi' })).toBeVisible();
+	await expect(page.getByText('SIMULATION', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Lokal dan reputasi', { exact: true })).toBeVisible();
+	await expect(page.locator('time')).toHaveAttribute('datetime', timestamp);
+	await expect(page.getByRole('note', { name: 'Rekomendasi' })).toHaveText(
+		'Rekomendasi: Jangan buka file ini. Hapus file dari perangkat. Pastikan sumber file dapat dipercaya.'
+	);
+	const details = page.getByRole('button', { name: 'Detail deteksi' });
+	await details.click();
+	await expect(page.getByRole('heading', { name: 'Detail deteksi' })).toBeVisible();
+	await expect(page.getByText(vendor, { exact: true })).toBeVisible();
+	await expect(page.locator('.vendor')).toHaveCount(1);
+	await expect(page.locator('.vendor b')).toHaveCount(0);
+	await expect(page.locator('time')).toHaveAttribute('datetime', timestamp);
+	await accessibility(page);
+	await page.getByRole('button', { name: 'Kembali ke laporan' }).click();
+	await expect(details).toBeFocused();
+	await expect(page.locator('.hash-field code')).toHaveText(hash);
+	expect(calls.map((call) => call.postDataJSON())).toEqual([{ sha256: hash }, { sha256: hash }]);
+
+	await details.click();
+	await page.getByRole('button', { name: 'Periksa file lain' }).click();
+	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
+	await expect(page.getByText(vendor, { exact: true })).toHaveCount(0);
+	await expect(page.locator('.hash-field')).toHaveCount(0);
 });
