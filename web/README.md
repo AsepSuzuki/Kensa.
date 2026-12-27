@@ -1,4 +1,4 @@
-# Kensa Web — Front-End (Phase 07)
+# Kensa Web: Backend API & Simulation (Phase 08)
 
 Prototipe SvelteKit + TypeScript + Tailwind CSS untuk Kensa, berdasarkan
 `Desain Figma Kensa.html` v1.2.0 dan PRD/MVP v1.1.1 (disetujui 24 Des 2026).
@@ -27,8 +27,9 @@ npm run test:e2e   # Playwright + axe-core, build produksi dan fixture consent l
 ```
 
 E2E menjalankan build produksi di port 4173 untuk menguji aset dan offline.
-Fixture khusus persetujuan berjalan terpisah di port 4174; fixture memakai
-Worker nyata dan client reputasi mock. Untuk memakai Chromium sistem:
+Fixture khusus persetujuan berjalan terpisah di port 4174 dengan Worker
+nyata dan penyedia mock. Port 4175 menyajikan `/pratinjau` melalui server
+pengembangan. Untuk memakai Chromium sistem:
 
 ```bash
 PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e
@@ -38,10 +39,24 @@ Jika ingin menguji server lain yang sudah berjalan, isi `PLAYWRIGHT_BASE_URL`.
 
 ## Rute
 
-| Rute         | Isi                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| `/`          | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256), dengan batal/hapus |
-| `/pratinjau` | Halaman QA: bilah kontrol layar/kasus + semua keadaan P0 (fixture), terisolasi dari file pengguna      |
+| Rute                                | Isi                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `/`                                 | Scanner → File terpilih → Analisis lokal → Detail file (format, ekstensi, SHA-256), dengan batal/hapus |
+| `/pratinjau`                        | Halaman QA khusus pengembangan (404 di produksi)                                                       |
+| `/api/v1/health`, `/api/v1/version` | Status layanan dan versi paket                                                                         |
+| `/api/v1/providers/status`          | Ketersediaan penyedia, nonaktif secara default                                                         |
+| `/api/v1/reputation`                | POST JSON berisi satu field `sha256`. Tanpa penyedia, input valid menghasilkan 503.                    |
+
+### API dan Simulation (Phase 08)
+
+Di `/pratinjau`, pilih file, jalankan analisis lokal, lalu pilih **Simulasikan
+reputasi** pada Detail file. Browser mencari hash Worker di tabel sintetis.
+Hash asing menghasilkan **Belum diketahui** tanpa statistik vendor. Halaman `/`
+tetap lokal. Tidak ada variabel lingkungan yang bisa mengaktifkan Live saat ini.
+
+- [Kontrak API, batas, timeout, dan provider](../docs/phase-08-backend-api.md)
+- [Membuat file uji dan mengulang simulasi](../docs/phase-08-simulation.md)
+- [Pemetaan pengujian](../docs/phase-08-test-results.md)
 
 ### Perilaku pemilihan file (Phase 02)
 
@@ -156,8 +171,7 @@ dihapus dari sesi ini.` Aksi ini membersihkan referensi di memori sesi.
   lama atau jika tanggal analisis tidak valid. **Tidak ada deteksi**
   memerlukan laporan memadai dan terkini sesuai DEC-14.
 - Skenario Simulation di `/pratinjau` menjalankan matriks yang sama dengan
-  fakta sintetis. Pemeriksaan file pengguna tetap Mode Local dan tidak
-  menggunakan skenario tersebut.
+  fakta sintetis. Hanya pilihan eksplisit di QA yang memulai simulasi.
 - Lihat [matriks dan arsitektur](../docs/phase-06-risk-assessment.md) serta
   [hasil pengujian](../docs/phase-06-test-results.md).
 
@@ -231,10 +245,8 @@ http://127.0.0.1:5173/pratinjau?layar=simulation&sim=sim-eicar
 ## Batasan / langkah berikut (belum dikerjakan)
 
 - Pemeriksaan izin atau sertifikat APK lanjutan.
-- Privacy Consent final (Phase 07),
-  backend + provider reputasi nyata (Phase 08, DEC-10), laporan keamanan
-  lengkap (Phase 09), dan riwayat sesi (FR-004, FR-008, DEC-11, DEC-13,
-  DEC-16).
+- Provider nyata (DEC-10 dan DEC-11), laporan keamanan lengkap (Phase 09)
+  dan riwayat sesi (FR-008).
 - PWA/service worker, Android, dan pengujian performa perangkat mobile acuan
   (target mobile belum diverifikasi).
 
@@ -248,7 +260,9 @@ src/
 │   │   ├── identification/  pola byte, metadata ZIP, subtipe, ekstensi
 │   │   └── risk/           matriks klien, usia laporan dan fakta reputasi
 │   ├── components/  layout, ui, scanner, report, apk, privacy, screens, preview
-│   ├── fixtures/    scenarios.ts (data uji + simulasi), preview.ts
+│   ├── fixtures/    pemuat QA dan penilaian pratinjau
+│   ├── reputation/  kontrak bersama dan client HTTP
+│   ├── server/      layanan reputasi, rate limit, circuit breaker
 │   ├── state/       kensa.svelte.ts (controller alur + pratinjau QA)
 │   │   └── analysis/  types, events, machine, lifecycle, reputation
 │   ├── styles/      tokens, typography, base, layout, motion, utilities
@@ -257,8 +271,9 @@ src/
 │   └── utils/       format.ts (format byte + validasi file)
 ├── routes/
 │   ├── +page.svelte          alur utama
+│   ├── api/v1/               empat endpoint SvelteKit
 │   └── pratinjau/+page.svelte halaman QA
-└── tests/unit, tests/e2e
+../tests/                     unit, e2e, fixtures/consent, fixtures/simulation
 ```
 
 ## Konfigurasi lingkungan

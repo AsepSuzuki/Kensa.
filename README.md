@@ -3,15 +3,17 @@
 Kensa adalah proyek web untuk membantu pengguna memeriksa file sebelum membukanya.
 Target MVP internal: `v0.1.0-alpha`.
 
-**Status: Phase 07 — Privacy & Consent.** Pilih satu file berukuran
+**Status: Phase 08, Backend API & Simulation.** Pilih satu file berukuran
 1–100.000.000 byte di `/`. Kensa memeriksa format dan ekstensi file, lalu
 menghitung SHA-256 di Web Worker. Detail file menampilkan penilaian risiko,
 cakupan, bukti lokal, saran, dan hash yang bisa disalin. Pengguna bisa
 membatalkan pemeriksaan, mencoba ulang setelah gagal, atau menghapus hasil
 dari sesi. Isi, metadata, dan hash tetap di perangkat.
 
-Pemeriksaan reputasi online nyata belum tersedia. Pengujian dan `/pratinjau`
-memakai data sintetis untuk memeriksa aturan reputasi dan ambang DEC-14.
+Pemeriksaan reputasi online nyata belum tersedia. API internal menyediakan
+health, versi, status penyedia, dan validasi permintaan reputasi. Di server
+pengembangan, `/pratinjau` menyediakan simulasi berdasarkan SHA-256 di browser.
+Build produksi menutup rute ini dan tidak menyertakan tabel data uji.
 Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
 **Tidak ada deteksi** memerlukan laporan terkini dengan cakupan memadai.
 Halaman **Privasi** menjelaskan data yang tetap di perangkat. Dialog
@@ -66,4 +68,7 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Hasil pengujian Phase 06](docs/phase-06-test-results.md)
 - [Arsitektur persetujuan dan privasi Phase 07](docs/phase-07-privacy-consent.md)
 - [Hasil pengujian Phase 07](docs/phase-07-test-results.md)
+- [Kontrak API dan batas layanan Phase 08](docs/phase-08-backend-api.md)
+- [Cara menguji Simulation berdasarkan hash](docs/phase-08-simulation.md)
+- [Hasil pengujian Phase 08](docs/phase-08-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)
