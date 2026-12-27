@@ -14,7 +14,10 @@ Pemeriksaan reputasi online nyata belum tersedia. API internal menyediakan
 health, versi, status penyedia, dan validasi permintaan reputasi. Di server
 pengembangan, `/pratinjau` menyediakan simulasi berdasarkan SHA-256 di browser.
 Build produksi menutup rute ini dan tidak menyertakan tabel data uji.
-Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
+Server memiliki konfigurasi Live fail-closed yang hanya membaca environment
+privat, tetapi registry provider yang disetujui kosong sehingga Live tetap
+nonaktif. Evaluasi provider dan keputusan DEC-10/DEC-11 masih `PENDING`/
+`BLOCKED`. Matriks tetap memperhitungkan deteksi positif pada laporan lama. Status
 **Tidak ada deteksi** memerlukan laporan terkini dengan cakupan memadai.
 Halaman **Privasi** menjelaskan data yang tetap di perangkat. Dialog
 persetujuan diuji dengan penyedia mock; persetujuan hanya berlaku untuk satu
@@ -69,6 +72,10 @@ CI menjalankan pemeriksaan pada push dan pull request menuju `main`.
 - [Arsitektur persetujuan dan privasi Phase 07](docs/phase-07-privacy-consent.md)
 - [Hasil pengujian Phase 07](docs/phase-07-test-results.md)
 - [Kontrak API dan batas layanan Phase 08](docs/phase-08-backend-api.md)
+- [Evaluasi provider dan biaya Phase 08](docs/phase-08-provider-evaluation.md)
+- [Keputusan Product Owner (PENDING)](docs/phase-08-provider-decision.md)
+- [Konfigurasi server Live dan prosedur penonaktifan](docs/phase-08-live-configuration.md)
 - [Cara menguji Simulation berdasarkan hash](docs/phase-08-simulation.md)
 - [Hasil pengujian Phase 08](docs/phase-08-test-results.md)
+- [Hasil pengujian kesiapan Live/mock](docs/phase-08-live-test-results.md)
 - [Audit dependensi dan lisensi](docs/dependency-audit.md)
