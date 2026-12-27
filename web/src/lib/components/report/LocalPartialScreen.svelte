@@ -42,7 +42,12 @@
 
 	<Card flat>
 		<h2 class="card-title">Pemeriksaan reputasi online tidak selesai</h2>
-		<p class="partial-message" role="alert">{error.message}</p>
+		<p class="partial-message" role="alert">
+			{error.message}
+			{#if error.code === 'rate_limited' && error.retryAfterSeconds}
+				Coba lagi dalam {error.retryAfterSeconds} detik.
+			{/if}
+		</p>
 		<p class="type-small partial-note">
 			Hasil pemeriksaan lokal tetap tersedia dan dapat digunakan tanpa pemeriksaan reputasi.
 		</p>

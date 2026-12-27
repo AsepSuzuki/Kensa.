@@ -14,7 +14,7 @@
 		onAnalyze
 	}: {
 		selection: FileSelection | null;
-		scenario: Scenario;
+		scenario: Scenario | null;
 		onBack: () => void;
 		onAnalyze: () => void;
 	} = $props();
@@ -23,6 +23,7 @@
 
 	const metadata = $derived.by(() => {
 		if (selection) return selection.metadata;
+		if (!scenario) throw new Error('File belum dipilih.');
 		return {
 			name: scenario.file.name,
 			sizeBytes: scenario.file.sizeBytes,
@@ -30,7 +31,7 @@
 		};
 	});
 
-	const isSimulation = $derived(!isLocal && scenario.simulation === true);
+	const isSimulation = $derived(!isLocal && scenario?.simulation === true);
 	const declaredType = $derived(metadata.declaredType.trim() || 'Tidak dideklarasikan browser');
 
 	const extension = $derived.by(() => {
@@ -39,7 +40,7 @@
 	});
 
 	const code = $derived.by(() => {
-		if (!isLocal) return scenario.file.formatCode;
+		if (!isLocal && scenario) return scenario.file.formatCode;
 		if (extension === 'Tanpa ekstensi') return 'FILE';
 		return Array.from(extension.slice(1).toUpperCase()).slice(0, 4).join('');
 	});

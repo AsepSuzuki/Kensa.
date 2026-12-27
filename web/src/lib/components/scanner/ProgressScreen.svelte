@@ -29,7 +29,7 @@
 	}: {
 		fileName: string;
 		fileSize: number;
-		scenario: Scenario;
+		scenario: Scenario | null;
 		progress: number;
 		phase: 'idle' | 'running' | 'paused' | 'done' | 'error';
 		stage: LocalAnalysisStage;
@@ -120,7 +120,7 @@
 		{/if}
 	</p>
 
-	{#if !isLocal && scenario.simulation}
+	{#if !isLocal && scenario?.simulation}
 		<div class="sim-banner">
 			<Pill tone="sim">SIMULATION</Pill>
 			<span class="type-small">Progres tiruan untuk pratinjau; bukan proses analisis nyata.</span>

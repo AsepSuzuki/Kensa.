@@ -37,7 +37,7 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 
 ---
 
-## Ringkasan status saat ini (25 Des 2026)
+## Ringkasan status saat ini (27 Des 2026)
 
 | Modul | Status | Prioritas |
 |---|---|---|
@@ -48,11 +48,11 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 | Tampilan seluruh layar P0 | ✅ DONE (prototipe UI) | P0 |
 | SHA-256 incremental nyata | ✅ DONE | P0 |
 | Identifikasi format file nyata | ✅ DONE | P0 |
-| Analysis state machine | 🟡 PARTIAL (simulasi) | P0 |
-| Risk assessment nyata | ⬜ TODO | P0 |
+| Analysis state machine | ✅ DONE (Phase 05) | P0 |
+| Risk assessment nyata | ✅ DONE (lokal dan fakta reputasi uji) | P0 |
 | Privacy consent | ✅ DONE (jalur mock; Live nonaktif) | P0 |
-| Backend API (`/api/v1/*`) | ⬜ TODO | P0 |
-| Simulation mode | 🟡 PARTIAL (fixture UI) | P0 |
+| Backend API (`/api/v1/*`) | 🟣 IN REVIEW (satu instance, Live nonaktif) | P0 |
+| Simulation mode | 🟣 IN REVIEW (SHA-256, khusus pengembangan dan QA) | P0 |
 | Security report | 🟡 PARTIAL (fixture UI) | P0 |
 | Security testing | ⬜ TODO | P0 |
 | Unit/E2E testing | 🟡 PARTIAL | P0 |
@@ -62,10 +62,9 @@ Apabila terdapat perbedaan, PRD dan MVP 1.1.1 menjadi acuan perilaku sistem.
 | Pengaturan | ⏸️ DEFERRED | P1 |
 | APK Inspector | 🟡 PARTIAL (panel fixture opsional) | Future (DEC-08 B) |
 
-**Catatan:** Fondasi front-end fixture sudah tersedia dan terverifikasi
-(unit test 11/11, E2E 7/7 termasuk axe-core, build produksi lolos pada
-pengujian sebelumnya). Pekerjaan utama berikutnya adalah analisis lokal
-nyata, penilaian risiko, privasi, backend, dan validasi.
+**Catatan:** Analisis lokal, penilaian risiko dan persetujuan menggunakan
+alur Phase 02–07. Lihat [verifikasi Phase 08](docs/phase-08-test-results.md)
+untuk hasil uji API, Simulation dan regresi.
 
 Progress MVP dihitung dari acceptance criteria P0 yang terverifikasi,
 bukan dari jumlah layar yang selesai.
@@ -393,33 +392,33 @@ terkirim tanpa persetujuan eksplisit.
 
 ### 8.1 API contract
 
-- [ ] Mendefinisikan skema TypeScript bersama atau OpenAPI sederhana
-- [ ] Mendefinisikan request reputasi: `{ "sha256": "64 hex" }`
-- [ ] Mendefinisikan response: statistik vendor, deteksi per vendor,
+- [x] Mendefinisikan skema TypeScript bersama atau OpenAPI sederhana
+- [x] Mendefinisikan request reputasi: `{ "sha256": "64 hex" }`
+- [x] Mendefinisikan response: statistik vendor, deteksi per vendor,
       kategori ancaman, `lastAnalysisAt`, sumber/provider
-- [ ] Mendefinisikan skema error (`code`, `message`, `retryAfterSeconds`)
-- [ ] Mendefinisikan kode rekomendasi awal (MVP §12.3)
-- [ ] Menambahkan validasi request dan response
+- [x] Mendefinisikan skema error (`code`, `message`, `retryAfterSeconds`)
+- [x] Mendefinisikan kode rekomendasi awal (MVP §12.3)
+- [x] Menambahkan validasi request dan response
 
 ### 8.2 Endpoint SvelteKit
 
 | Method | Endpoint | Status |
 |---|---|---|
-| GET | `/api/v1/health` | ⬜ |
-| GET | `/api/v1/version` | ⬜ |
-| GET | `/api/v1/providers/status` | ⬜ |
-| POST | `/api/v1/reputation` | ⬜ |
+| GET | `/api/v1/health` | ✅ |
+| GET | `/api/v1/version` | ✅ |
+| GET | `/api/v1/providers/status` | ✅ |
+| POST | `/api/v1/reputation` | ✅ |
 
-- [ ] Validasi SHA-256 (64 karakter heksadesimal) → HTTP 400 bila tidak valid
-- [ ] Rate limiting per IP **dan** batas global
-- [ ] Circuit breaker provider
-- [ ] Timeout API 20 detik
-- [ ] Cache reputasi nonaktif secara default (DEC-12), respons `no-store` sejauh didukung
-- [ ] Memastikan backend **tidak** memiliki endpoint upload file
-- [ ] Memetakan error: 400 validasi, 429 rate limit (+ retry-after), 502/503
+- [x] Validasi SHA-256 (64 karakter heksadesimal) → HTTP 400 bila tidak valid
+- [x] Rate limiting per IP **dan** batas global
+- [x] Circuit breaker provider
+- [x] Timeout API 20 detik
+- [x] Cache reputasi nonaktif secara default (DEC-12), respons `no-store` sejauh didukung
+- [x] Memastikan backend **tidak** memiliki endpoint upload file
+- [x] Memetakan error: 400 validasi, 429 rate limit (+ retry-after), 502/503
       provider tidak tersedia, 504 timeout, 500 internal → laporan parsial
-- [ ] Hash tidak ditemukan → respons 200 status Unknown (bukan error server)
-- [ ] Menyediakan status provider nonaktif yang jelas
+- [x] Hash tidak ditemukan → respons 200 status Unknown (bukan error server)
+- [x] Menyediakan status provider nonaktif yang jelas
 
 > Rate limit in-memory hanya sah untuk deployment localhost/satu instance.
 > Hosting publik multi-instance memerlukan keputusan tersendiri.
@@ -427,21 +426,22 @@ terkirim tanpa persetujuan eksplisit.
 ### 8.3 Simulation mode
 
 - [x] Tampilan skenario simulasi dengan label `SIMULATION`
-- [ ] Membuat tabel fixture berdasarkan hash referensi yang dikenal
-- [ ] Memisahkan fixture pengujian dari kode production (`tests/fixtures/`)
-- [ ] Menjalankan lookup simulasi sepenuhnya di client (tanpa request jaringan berisi SHA-256)
-- [ ] Menghasilkan hasil deterministik untuk tiap skenario status
-- [ ] Hash di luar fixture → Unknown berlabel SIMULATION, tanpa statistik karangan (TC-041)
-- [ ] Setiap respons membawa `source: simulation` dan label tampil di ringkasan, detail, dan riwayat
-- [ ] Memperbaiki navigasi detail agar mempertahankan skenario & label simulasi
-- [ ] Memastikan mode Simulation tidak menampilkan dialog consent online
-- [ ] Memastikan tidak ada perpindahan diam-diam Live → Simulation (TC-034)
-- [ ] Menonaktifkan Simulation secara default pada production (SEC-16)
-- [ ] Membatasi halaman `/pratinjau` untuk lingkungan pengembangan/QA
+- [x] Membuat tabel fixture berdasarkan hash referensi yang dikenal
+- [x] Memisahkan fixture pengujian dari kode production (`tests/fixtures/`)
+- [x] Menjalankan lookup simulasi sepenuhnya di client (tanpa request jaringan berisi SHA-256)
+- [x] Menghasilkan hasil deterministik untuk tiap skenario status
+- [x] Hash di luar fixture → Unknown berlabel SIMULATION, tanpa statistik karangan (TC-041)
+- [x] Setiap respons membawa `source: simulation` dan label tampil di ringkasan dan detail
+- [ ] ⏸️ Pertahankan label `SIMULATION` di riwayat saat fitur P1 tersedia (#14 §23)
+- [x] Memperbaiki navigasi detail agar mempertahankan skenario & label simulasi
+- [x] Memastikan mode Simulation tidak menampilkan dialog consent online
+- [x] Memastikan tidak ada perpindahan diam-diam Live → Simulation (TC-034)
+- [x] Menonaktifkan Simulation secara default pada production (SEC-16)
+- [x] Membatasi halaman `/pratinjau` untuk lingkungan pengembangan/QA
 
 ### 8.4 Live provider — bersyarat
 
-- [ ] Mendefinisikan antarmuka (adapter) provider
+- [x] Mendefinisikan antarmuka (adapter) provider
 - [ ] Mengevaluasi lisensi penggunaan (DEC-10) dan biaya/model distribusi (DEC-11)
 - [ ] Mendapatkan keputusan tertulis Product Owner
 - [ ] Mengimplementasikan adapter provider hanya bila lisensi mengizinkan
@@ -452,6 +452,11 @@ terkirim tanpa persetujuan eksplisit.
 > menunggu Live.
 
 **Test case:** TC-007, TC-008, TC-012, TC-014, TC-019, TC-034, TC-037, TC-041, TC-042
+
+**Bukti Phase 08:** [kontrak dan proteksi API](docs/phase-08-backend-api.md),
+[Simulation](docs/phase-08-simulation.md) dan [hasil pengujian](docs/phase-08-test-results.md).
+Live tetap 🔴 BLOCKED hingga DEC-10, DEC-11 dan persetujuan tertulis Product Owner.
+Definisi bukti RM-002 untuk provider nyata masih menunggu keputusan.
 
 ---
 
@@ -781,3 +786,4 @@ exit criteria PRD §23 dan MVP §20:
 | 2026-12-25 | Phase 01 selesai: ESLint/Prettier, 0 warning, `.env.example`, Git, Node `engines`/`.nvmrc`, audit dependensi & lisensi, teks UI prototipe |
 | 2026-12-25 | Integrasi GitHub: kode `web/`, panduan instalasi, dan workflow CI Node.js 22 untuk push serta PR ke `main`. |
 | 2026-12-25 | Phase 02 selesai: file asli via picker/drop, validasi & metadata aktual, referensi `File` di memori, pemisahan fixture hanya `/pratinjau`, nama sebagai teks, verifikasi privasi jaringan, unit/E2E lulus. |
+| 2026-12-27 | Phase 08 siap ditinjau: empat endpoint, simulasi lokal berdasarkan hash, isolasi QA, proteksi server dan pengujian mock. Live menunggu keputusan produk. |

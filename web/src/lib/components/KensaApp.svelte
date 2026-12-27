@@ -17,7 +17,6 @@
 	import ScannerHome from '$lib/components/scanner/ScannerHome.svelte';
 	import SelectedScreen from '$lib/components/scanner/SelectedScreen.svelte';
 	import Toast from '$lib/components/ui/Toast.svelte';
-	import { assessPreviewRisk } from '$lib/fixtures/risk-preview';
 	import type { KensaController } from '$lib/state/kensa.svelte';
 
 	let { app, previewBar = false }: { app: KensaController; previewBar?: boolean } = $props();
@@ -83,6 +82,8 @@
 	});
 
 	const copy = (text: string) => app.copyToClipboard(text);
+	const previewScenario = $derived(app.preview ? app.scenario : null);
+	const simulation = $derived(app.simulationAssessment);
 </script>
 
 <AppShell
@@ -93,7 +94,7 @@
 	scanner={app.isScannerLayout}
 	onNavigate={(target) => (target === 'privacy' ? app.goPrivacy() : app.goScanner())}
 >
-	{#if previewBar}
+	{#if import.meta.env.DEV && previewBar && !app.isLocalSelection}
 		<PreviewBar
 			screen={app.screen}
 			scenarioId={app.scenarioId}
@@ -118,15 +119,15 @@
 	{:else if app.screen === 'selected'}
 		<SelectedScreen
 			selection={app.selection}
-			scenario={app.scenario}
+			scenario={previewScenario}
 			onBack={() => app.goScanner()}
 			onAnalyze={() => app.startAnalysis()}
 		/>
 	{:else if app.screen === 'progress'}
 		<ProgressScreen
-			fileName={app.selectedFile?.name ?? app.scenario.file.name}
-			fileSize={app.selectedFile?.sizeBytes ?? app.scenario.file.sizeBytes}
-			scenario={app.scenario}
+			fileName={app.selectedFile?.name ?? previewScenario?.file.name ?? ''}
+			fileSize={app.selectedFile?.sizeBytes ?? previewScenario?.file.sizeBytes ?? 0}
+			scenario={previewScenario}
 			progress={app.progress}
 			phase={app.progressPhase}
 			stage={app.localStage}
@@ -143,7 +144,7 @@
 			onCancel={() => app.cancelAnalysis()}
 			onClear={() => app.clearResults()}
 		/>
-	{:else if app.screen === 'report' || app.screen === 'consent'}
+	{:else if import.meta.env.DEV && (app.screen === 'report' || app.screen === 'consent')}
 		<ReportScreen
 			scenario={app.scenario}
 			statusIcon={app.statusIcon}
@@ -158,7 +159,7 @@
 		/>
 	{:else if app.screen === 'details'}
 		<FileDetailsScreen
-			scenario={app.scenario}
+			scenario={previewScenario}
 			showApk={app.showApkPreview}
 			onCopy={copy}
 			onBack={() => app.backToReport()}
@@ -170,12 +171,17 @@
 			onToggleApk={(value) => app.setApkPreview(value)}
 			selection={app.selection}
 			localResult={app.localHash}
-			assessment={app.riskAssessment ??
-				(app.scenario.simulation && !app.isLocalSelection ? assessPreviewRisk(app.scenario) : null)}
+			assessment={simulation ?? app.riskAssessment}
+			simulating={app.simulatingFile}
+			onSimulate={app.preview && app.analysisState.status === 'local_ready' && !app.isSimulation
+				? () => app.simulateFile()
+				: undefined}
 		/>
-	{:else if app.screen === 'detection'}
+	{:else if import.meta.env.DEV && app.screen === 'detection'}
 		<DetectionDetailsScreen
 			scenario={app.scenario}
+			{simulation}
+			fileName={app.selectedFile?.name}
 			onBack={() => app.backToReport()}
 			onClear={() => app.clearResults()}
 		/>
@@ -192,7 +198,7 @@
 				onClear={() => app.clearResults()}
 				onNewFile={() => app.newFile()}
 			/>
-		{:else}
+		{:else if import.meta.env.DEV}
 			<PartialScreen
 				scenario={app.scenario}
 				onRetry={() => app.retryReputation()}
@@ -202,8 +208,11 @@
 				onClear={() => app.clearResults()}
 			/>
 		{/if}
-	{:else if app.screen === 'simulation'}
+	{:else if import.meta.env.DEV && app.screen === 'simulation' && simulation}
 		<SimulationScreen
+			assessment={simulation}
+			actual={app.selectedFile}
+			onDetection={() => app.openDetection()}
 			scenario={app.scenario}
 			simScenarioId={app.simScenarioId}
 			onChoose={(id) => app.chooseSimScenario(id)}

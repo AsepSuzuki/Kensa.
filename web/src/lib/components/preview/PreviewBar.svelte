@@ -75,7 +75,8 @@
 	</label>
 
 	<p class="preview-note">
-		Mode pratinjau QA — semua data fixture, tanpa engine analisis nyata.
+		Pratinjau QA. Pilih file di Scanner untuk menguji hash asli, lalu pilih Simulasikan reputasi di
+		Detail file.
 		<a href={resolve('/')}>Buka alur utama</a>
 	</p>
 </div>
@@ -106,7 +107,8 @@
 	}
 
 	.preview-field select {
-		min-height: 40px;
+		min-height: 44px;
+		cursor: pointer;
 		border: 1px solid var(--color-control);
 		border-radius: 8px;
 		background: #fff;
@@ -120,11 +122,12 @@
 		display: inline-flex;
 		gap: 8px;
 		align-items: center;
-		min-height: 40px;
+		min-height: 44px;
 		cursor: pointer;
 	}
 
 	.preview-check input {
+		cursor: pointer;
 		width: 18px;
 		height: 18px;
 		accent-color: var(--color-primary);
@@ -145,6 +148,12 @@
 	}
 
 	@media (max-width: 640px) {
+		.preview-note a {
+			display: flex;
+			align-items: center;
+			min-height: 44px;
+		}
+
 		.preview-field {
 			flex: 1 1 100%;
 		}
