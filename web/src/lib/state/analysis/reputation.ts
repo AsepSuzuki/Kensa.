@@ -1,14 +1,13 @@
-/**
- * Kontrak minimal untuk jalur reputasi Phase 05.
- *
- * Phase 05 hanya menguji lifecycle (consent, pembatalan, timeout, respons
- * terlambat, retry) dengan mock yang terkontrol. Skema backend final mengikuti
- * Phase 08 dan tetap menunggu keputusan provider production (DEC-10).
- */
 export const DEFAULT_REPUTATION_TIMEOUT_MS = 20_000;
 
 export type ReputationFailureCode =
-	'unavailable' | 'network' | 'timeout' | 'invalid_response' | 'provider' | 'rate_limited';
+	| 'unavailable'
+	| 'network'
+	| 'timeout'
+	| 'invalid_response'
+	| 'provider'
+	| 'rate_limited'
+	| 'invalid_hash';
 
 export interface ReputationFailure {
 	code: ReputationFailureCode;
@@ -17,7 +16,7 @@ export interface ReputationFailure {
 }
 
 export interface ReputationResult {
-	/** Nama penyedia atau sumber hasil; skema rinci ditetapkan Phase 08. */
+	/** Nama penyedia yang sudah dicocokkan dengan identitas tujuan. */
 	provider: string;
 	checkedAt?: string;
 	data?: unknown;
@@ -35,6 +34,7 @@ export interface ReputationClient {
 }
 
 const FAILURE_MESSAGES: Record<ReputationFailureCode, string> = {
+	invalid_hash: 'SHA-256 tidak valid. Pilih kembali file dan ulangi analisis lokal.',
 	unavailable:
 		'Pemeriksaan reputasi online belum dapat diselesaikan. Hasil pemeriksaan lokal tetap tersedia.',
 	network: 'Koneksi ke layanan reputasi terputus. Hasil pemeriksaan lokal tetap tersedia.',
