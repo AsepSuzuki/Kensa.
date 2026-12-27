@@ -22,10 +22,14 @@
 		selection = null,
 		localResult = null,
 		assessment = null,
+		simulating = false,
+		onSimulate,
 		onClear,
 		onConsent
 	}: {
-		scenario: Scenario;
+		scenario: Scenario | null;
+		simulating?: boolean;
+		onSimulate?: () => void;
 		showApk: boolean;
 		onCopy: (text: string) => void | Promise<boolean>;
 		onBack: () => void;
@@ -39,13 +43,13 @@
 	} = $props();
 
 	const pillTone: PillTone = $derived(
-		scenario.tone === 'susp'
+		scenario?.tone === 'susp'
 			? 'susp'
-			: scenario.tone === 'high'
+			: scenario?.tone === 'high'
 				? 'high'
-				: scenario.tone === 'ok'
+				: scenario?.tone === 'ok'
 					? 'ok'
-					: scenario.tone === 'info'
+					: scenario?.tone === 'info'
 						? 'info'
 						: 'gray'
 	);
@@ -66,7 +70,11 @@
 		<h1 class="type-section-title">Detail file</h1>
 		<p class="type-subtitle details-sub">
 			<span class="mono file-name">{localMetadata.name}</span>
-			· <Pill tone="gray">Mode Local</Pill>
+			{#if simulating}<Pill tone="sim">SIMULATION</Pill>
+			{:else if assessment?.reputation?.source === 'live'}<Pill tone="gray">
+					Lokal dan reputasi
+				</Pill>
+			{:else}<Pill tone="gray">Mode Local</Pill>{/if}
 		</p>
 
 		{#if assessment}
@@ -89,7 +97,13 @@
 					{ext.originalExtension ? `.${ext.originalExtension}` : 'Tanpa ekstensi'}
 				</dd>
 				<dt>Mode</dt>
-				<dd>Local (bawaan) — diproses di perangkat ini</dd>
+				<dd>
+					{simulating
+						? 'SIMULATION'
+						: assessment?.reputation?.source === 'live'
+							? 'Lokal dan reputasi'
+							: 'Local (bawaan), diproses di perangkat ini'}
+				</dd>
 			</dl>
 		</Card>
 
@@ -136,19 +150,35 @@
 			<h2 class="card-title">Batasan versi ini</h2>
 			<p class="limitation">
 				Kensa menilai temuan dari struktur dasar dan nama file.
-				{#if onConsent}
+				{#if simulating}
+					Data reputasi berasal dari simulasi lokal.
+				{:else if assessment?.reputation?.source === 'live'}
+					Penyedia reputasi: {assessment.reputation.provider}.
+				{:else if onConsent}
 					Pemeriksaan reputasi bersifat opsional dan memerlukan persetujuan.
 				{:else}
 					Pemeriksaan reputasi online nyata belum tersedia.
 				{/if}
 			</p>
 			<p class="type-small limitation-note">
-				Hash ini hanya sidik jari isi file. Hash tidak membuktikan file aman atau berbahaya, dan
-				tidak ada isi file atau hash yang dikirim ke jaringan.
+				{#if assessment?.reputation?.source === 'live'}
+					Hanya SHA-256 yang dikirim untuk pemeriksaan ini. Isi file tetap di perangkat.
+				{:else if onConsent}
+					Isi file tetap di perangkat. Setiap pemeriksaan online memerlukan izin untuk mengirim
+					SHA-256.
+				{:else}
+					Hash ini hanya sidik jari isi file. Hash tidak membuktikan file aman atau berbahaya, dan
+					tidak ada isi file atau hash yang dikirim ke jaringan.
+				{/if}
 			</p>
 		</Card>
 
 		<div class="btnrow">
+			{#if onSimulate}
+				<Button variant="ghost" onclick={onSimulate}>Simulasikan reputasi</Button>
+			{:else if simulating}
+				<Button variant="ghost" onclick={onBack}>Kembali ke laporan</Button>
+			{/if}
 			{#if onConsent}
 				<Button variant="ghost" onclick={onConsent}>Periksa reputasi online</Button>
 			{/if}
@@ -158,7 +188,7 @@
 			<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 		</div>
 	</div>
-{:else if !localMetadata}
+{:else if !localMetadata && scenario}
 	<div class="details">
 		<h1 class="type-section-title">Detail file</h1>
 		<p class="type-subtitle details-sub">

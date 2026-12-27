@@ -3,13 +3,18 @@
 	import Card from '$lib/components/ui/Card.svelte';
 	import Pill from '$lib/components/ui/Pill.svelte';
 	import type { Scenario } from '$lib/types';
+	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
 
 	let {
 		scenario,
+		simulation,
+		fileName,
 		onBack,
 		onClear
 	}: {
 		scenario: Scenario;
+		simulation: RiskAssessment | null;
+		fileName?: string;
 		onBack: () => void;
 		onClear: () => void;
 	} = $props();
@@ -18,15 +23,30 @@
 <div class="detection">
 	<h1 class="type-section-title">Detail deteksi</h1>
 	<p class="type-subtitle detection-sub">
-		<span class="mono file-name">{scenario.file.name}</span>
-		·
-		<Pill tone="high">{scenario.statusTitle}</Pill>
-		{#if scenario.detectionSummary}<span>· {scenario.detectionSummary}</span>{/if}
-		{#if scenario.simulation}<Pill tone="sim">SIMULATION</Pill>{/if}
+		<span class="mono file-name">{fileName ?? scenario.file.name}</span>
+		{#if simulation}
+			<Pill tone="sim">SIMULATION</Pill>
+		{:else}
+			·
+			<Pill tone="high">{scenario.statusTitle}</Pill>
+			{#if scenario.detectionSummary}<span>· {scenario.detectionSummary}</span>{/if}
+		{/if}
 	</p>
 
 	<Card flat>
-		{#if scenario.vendors?.length}
+		{#if simulation?.reputation?.kind === 'available'}
+			<ul class="vendor-list">
+				{#each simulation.reputation.detections ?? [] as detection (detection.vendor)}
+					<li class="vendor">
+						<span class="vn">{detection.vendor}</span>
+						<Pill tone={detection.category === 'malicious' ? 'high' : 'susp'}>
+							{detection.category}
+						</Pill>
+						<span class="vr">{detection.result}</span>
+					</li>
+				{/each}
+			</ul>
+		{:else if scenario.vendors?.length}
 			<ul class="vendor-list">
 				{#each scenario.vendors as vendor (vendor.name)}
 					<li class="vendor">
@@ -45,7 +65,7 @@
 	</Card>
 
 	<Card soft>
-		<h3>Cakupan &amp; batasan</h3>
+		<h2>Cakupan &amp; batasan</h2>
 		<p class="limit-text">
 			Penilaian akhir disusun di perangkat ini dari temuan lokal dan reputasi. Temuan lokal yang
 			Mencurigakan tidak dilemahkan oleh reputasi bersih, dan sebaliknya bukti reputasi kuat tetap
@@ -113,6 +133,13 @@
 		font-size: 0.84375rem;
 		line-height: 1.6;
 		color: var(--color-variant);
+	}
+
+	h2 {
+		margin-bottom: 10px;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--color-strong);
 	}
 
 	.btnrow {

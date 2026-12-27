@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { preview } from './qa';
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
@@ -88,7 +89,7 @@ async function assignPickerFiles(
 }
 
 test('alur utama QA: pilih contoh APK -> terpilih -> progres -> dibatalkan', async ({ page }) => {
-	await page.goto('/pratinjau?layar=scanner');
+	await page.goto(`${preview}?layar=scanner`);
 	await expect(page.getByRole('heading', { name: 'Periksa file sebelum dibuka' })).toBeVisible();
 	await page.getByRole('button', { name: /APK undangan · Mencurigakan/ }).click();
 	await expect(page.getByRole('heading', { name: 'File siap diperiksa' })).toBeVisible();
@@ -411,11 +412,11 @@ test('pratinjau: semua layar P0 dapat dibuka dan dialog consent fokus', async ({
 		'empty'
 	];
 	for (const layar of screens) {
-		await page.goto(`/pratinjau?layar=${layar}&kasus=high-risk`);
+		await page.goto(`${preview}?layar=${layar}&kasus=high-risk`);
 		await expect(page.locator('#konten')).not.toBeEmpty();
 	}
 
-	await page.goto('/pratinjau?layar=consent&kasus=suspicious');
+	await page.goto(`${preview}?layar=consent&kasus=suspicious`);
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByText('hanya SHA-256')).toBeVisible();
@@ -426,13 +427,13 @@ test('pratinjau: semua layar P0 dapat dibuka dan dialog consent fokus', async ({
 });
 
 test('label SIMULATION tampil di mode simulasi', async ({ page }) => {
-	await page.goto('/pratinjau?layar=simulation&sim=sim-eicar');
+	await page.goto(`${preview}?layar=simulation&sim=sim-eicar`);
 	await expect(page.getByText('SIMULATION').first()).toBeVisible();
 	await expect(page.getByRole('heading', { name: /Risiko tinggi/ })).toBeVisible();
 });
 
 test('panel APK hanya muncul bila diaktifkan dan berlabel opsional', async ({ page }) => {
-	await page.goto('/pratinjau?layar=report&kasus=suspicious');
+	await page.goto(`${preview}?layar=report&kasus=suspicious`);
 	await expect(page.getByLabel('Panel APK Inspector')).toHaveCount(0);
 	await page.getByRole('button', { name: /Tampilkan APK Inspector/ }).click();
 	await expect(page.getByLabel('Panel APK Inspector')).toBeVisible();
@@ -444,15 +445,15 @@ test('axe: tidak ada pelanggaran critical/serious di scanner, laporan, consent',
 }) => {
 	await page.goto('/');
 	await expectNoCriticalAxe(page);
-	await page.goto('/pratinjau?layar=report&kasus=high-risk');
+	await page.goto(`${preview}?layar=report&kasus=high-risk`);
 	await expectNoCriticalAxe(page);
-	await page.goto('/pratinjau?layar=consent&kasus=suspicious');
+	await page.goto(`${preview}?layar=consent&kasus=suspicious`);
 	await expectNoCriticalAxe(page);
 });
 
 test('responsif: konten tidak overflow horizontal di 320px', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 700 });
-	await page.goto('/pratinjau?layar=report&kasus=suspicious&apk=1');
+	await page.goto(`${preview}?layar=report&kasus=suspicious&apk=1`);
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 	);

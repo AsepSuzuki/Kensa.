@@ -27,12 +27,18 @@ export default defineConfig({
 			? []
 			: [
 					{
-						command: 'npm run build >/dev/null 2>&1 && PORT=4173 HOST=127.0.0.1 node build',
+						command:
+							'npm run build >/dev/null 2>&1 && ORIGIN=http://127.0.0.1:4173 PORT=4173 HOST=127.0.0.1 node build',
 						url: 'http://127.0.0.1:4173',
 						reuseExistingServer: false,
 						timeout: 180_000
 					}
 				]),
+		{
+			command: 'vite dev --host 127.0.0.1 --port 4175 --strictPort',
+			url: 'http://127.0.0.1:4175/pratinjau',
+			reuseExistingServer: false
+		},
 		{
 			command:
 				'vite --config tests/fixtures/consent/vite.config.ts --host 127.0.0.1 --port 4174 --strictPort',

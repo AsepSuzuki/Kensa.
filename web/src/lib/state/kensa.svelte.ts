@@ -1,4 +1,5 @@
-import { DATA_UJI_IDS, SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
+import { DATA_UJI_IDS, SIMULATION_IDS, getScenario, qa } from '$lib/fixtures/scenarios';
+import { simulate, assessPreviewRisk } from '$lib/fixtures/risk-preview';
 import { isPreviewScreen } from '$lib/fixtures/preview';
 import { SvelteURL, SvelteURLSearchParams } from 'svelte/reactivity';
 import type {
@@ -67,6 +68,7 @@ export class KensaController {
 	private previewStage = $state<LocalAnalysisStage>('preparing');
 	private previewInspectedContainer = $state(false);
 	private simulationDetails = $state(false);
+	private simulatedAnalysisId = $state<string | null>(null);
 
 	private previewTimer: ReturnType<typeof setInterval> | null = null;
 	private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -81,7 +83,7 @@ export class KensaController {
 	private readonly reputationSession = new ReputationSession();
 
 	constructor(preview = false, options: KensaControllerOptions = {}) {
-		this.preview = preview;
+		this.preview = preview && !!qa;
 		this.analysisService = options.analysisService ?? new LocalAnalysisService();
 		this.reputationClient = options.reputationClient ?? null;
 		this.reputationTimeoutMs = options.reputationTimeoutMs ?? DEFAULT_REPUTATION_TIMEOUT_MS;
@@ -89,14 +91,20 @@ export class KensaController {
 	}
 
 	scenario = $derived.by(() => {
-		if (this.screen === 'simulation' || (this.screen === 'details' && this.simulationDetails)) {
+		if (
+			this.screen === 'simulation' ||
+			(['details', 'detection'].includes(this.screen) && this.simulationDetails)
+		) {
 			return getScenario(this.simScenarioId);
 		}
 		if (this.screen === 'partial') return getScenario('partial');
 		return getScenario(this.scenarioId);
 	});
 
-	isSimulation = $derived(this.screen === 'simulation' || Boolean(this.scenario.simulation));
+	simulatingFile = $derived(
+		this.analysisState.status === 'local_ready' &&
+			this.analysisState.analysisId === this.simulatedAnalysisId
+	);
 
 	private localSelection = $derived.by((): FileSelection | null => {
 		const state = this.analysisState;
@@ -193,6 +201,20 @@ export class KensaController {
 				: null
 	);
 
+	isSimulation = $derived(
+		this.simulatingFile ||
+			this.screen === 'simulation' ||
+			(this.preview && !this.isLocalSelection && Boolean(this.scenario.simulation))
+	);
+
+	simulationAssessment = $derived(
+		this.simulatingFile && this.localHash
+			? simulate(this.localHash, this.localHash.sha256)
+			: this.isSimulation
+				? assessPreviewRisk(this.scenario)
+				: null
+	);
+
 	riskAssessment = $derived.by(() => {
 		const state = this.analysisState;
 		if (!hasAnalysisResult(state)) return null;
@@ -273,6 +295,7 @@ export class KensaController {
 	isScannerLayout = $derived(this.screen === 'scanner');
 
 	modeBadge = $derived.by(() => {
+		if (this.simulatingFile) return 'simulation' as const;
 		if (this.analysisState.status !== 'idle' && this.analysisState.status !== 'cancelled') {
 			if (
 				this.analysisState.status === 'completed' ||
@@ -283,6 +306,7 @@ export class KensaController {
 			return 'local' as const;
 		}
 		if (this.screen === 'error') return 'offline' as const;
+		if (!this.preview) return 'local' as const;
 		if (this.screen === 'simulation' || this.scenario.simulation) return 'simulation' as const;
 		if (
 			(this.screen === 'selected' || this.screen === 'progress') &&
@@ -343,6 +367,7 @@ export class KensaController {
 	}
 
 	private resetPreviewState(): void {
+		this.simulatedAnalysisId = null;
 		this.stopPreviewTimer();
 		this.simulationDetails = false;
 		this.fixtureSelection = null;
@@ -629,6 +654,11 @@ export class KensaController {
 	}
 
 	openDetection() {
+		if (this.isSimulation) {
+			this.simulationDetails = true;
+			this.screen = 'detection';
+			return;
+		}
 		if (this.analysisState.status !== 'idle') return;
 		this.stopPreviewTimer();
 		if (!this.scenario.vendors?.length) this.scenarioId = 'high-risk';
@@ -681,6 +711,7 @@ export class KensaController {
 	}
 
 	private reputationTarget(result: LocalAnalysisResult): ReputationProvider | null {
+		if (this.isSimulation) return null;
 		if (typeof result.sha256 !== 'string' || !isSha256Hex(result.sha256)) return null;
 		const provider = this.reputationClient?.provider;
 		const id = typeof provider?.id === 'string' ? provider.id.trim() : '';
@@ -805,6 +836,10 @@ export class KensaController {
 	}
 
 	backToReport() {
+		if (this.isSimulation) {
+			this.screen = 'simulation';
+			return;
+		}
 		if (this.analysisState.status === 'partial') {
 			this.screen = 'partial';
 			return;
@@ -834,10 +869,21 @@ export class KensaController {
 	}
 
 	chooseSimScenario(id: ScenarioId) {
-		if (SIMULATION_IDS.includes(id)) this.simScenarioId = id;
+		if (!this.preview || !SIMULATION_IDS.includes(id)) return;
+		this.resetAllAnalysis();
+		this.simScenarioId = id;
+		this.screen = 'simulation';
+		this.syncPreviewUrl();
+	}
+
+	simulateFile() {
+		if (!this.preview || this.analysisState.status !== 'local_ready') return;
+		this.simulatedAnalysisId = this.analysisState.analysisId;
+		this.screen = 'simulation';
 	}
 
 	openSimulation() {
+		if (!qa) return;
 		this.resetAllAnalysis();
 		this.clearToast();
 		this.simScenarioId = DEFAULT_SIM_SCENARIO;
@@ -874,6 +920,7 @@ export class KensaController {
 	}
 
 	previewSetScenario(id: ScenarioId) {
+		this.simulationDetails = false;
 		if (this.analysisState.status !== 'idle') {
 			this.resetAllAnalysis();
 		} else {

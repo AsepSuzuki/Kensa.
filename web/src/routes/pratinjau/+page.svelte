@@ -10,4 +10,6 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<KensaApp {app} previewBar />
+{#if import.meta.env.DEV}
+	<KensaApp {app} previewBar />
+{/if}

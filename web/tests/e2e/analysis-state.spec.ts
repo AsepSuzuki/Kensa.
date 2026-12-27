@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { qaOrigin } from './qa';
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
@@ -185,7 +186,7 @@ test('320 px, axe, dan keyboard pada Detail File lokal', async ({ page }) => {
 });
 
 test('pratinjau tetap terisolasi saat memilih file lokal', async ({ page }) => {
-	await page.goto('/pratinjau?layar=scanner');
+	await page.goto(`${qaOrigin}/pratinjau?layar=scanner`);
 	await chooseSmall(page, 'file-lokal.txt', 'file lokal pratinjau');
 	await page.getByRole('button', { name: 'Mulai analisis lokal' }).click();
 
@@ -218,7 +219,7 @@ test('Hapus hasil tersedia pada seluruh variasi laporan pratinjau dan kembali ke
 		'/pratinjau?layar=consent&kasus=suspicious'
 	];
 	for (const route of routes) {
-		await page.goto(route);
+		await page.goto(qaOrigin + route);
 		if (route.includes('layar=consent')) {
 			const dialog = page.getByRole('dialog');
 			await expect(dialog.getByRole('button', { name: 'Hapus hasil' })).toHaveCount(0);

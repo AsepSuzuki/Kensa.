@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test';
 import { archive } from '../fixtures/identification';
+import { preview } from './qa';
 
 const fixture = 'http://127.0.0.1:4174/tests/fixtures/consent/index.html';
 const marker = 'consent-sintetis-91ea';
@@ -193,7 +194,7 @@ test('TC-042: Simulation tetap berlabel, tanpa persetujuan atau pengiriman hash'
 	context
 }) => {
 	const requests = observeNetwork(context);
-	await page.goto('/pratinjau?layar=simulation&sim=sim-stale-positive');
+	await page.goto(`${preview}?layar=simulation&sim=sim-stale-positive`);
 	await expect(page.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })).toBeVisible();
 	await page.getByRole('button', { name: 'Detail file' }).click();
 	await expect(page.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })).toBeVisible();

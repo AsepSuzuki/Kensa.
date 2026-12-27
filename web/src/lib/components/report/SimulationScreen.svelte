@@ -2,15 +2,17 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import Pill from '$lib/components/ui/Pill.svelte';
-	import type { Scenario, ScenarioId } from '$lib/types';
-	import { scenarioFileSummary } from '$lib/utils/format';
+	import type { Scenario, ScenarioId, SelectedFile } from '$lib/types';
+	import { formatBytes, scenarioFileSummary } from '$lib/utils/format';
 	import { SIMULATION_IDS, getScenario } from '$lib/fixtures/scenarios';
 	import RiskAssessmentSummary from '$lib/components/report/RiskAssessmentSummary.svelte';
-	import { assessPreviewRisk } from '$lib/fixtures/risk-preview';
+	import type { RiskAssessment } from '$lib/analysis/risk/assess-risk';
 
 	let {
 		scenario,
+		actual,
+		assessment,
+		onDetection,
 		simScenarioId,
 		onChoose,
 		onDetails,
@@ -18,6 +20,9 @@
 		onClear
 	}: {
 		scenario: Scenario;
+		actual: SelectedFile | null;
+		assessment: RiskAssessment;
+		onDetection: () => void;
 		simScenarioId: ScenarioId;
 		onChoose: (id: ScenarioId) => void;
 		onDetails: () => void;
@@ -26,53 +31,53 @@
 	} = $props();
 
 	const options = SIMULATION_IDS.map((id) => getScenario(id));
-	const assessment = $derived(assessPreviewRisk(scenario));
 </script>
 
 <div class="simulation">
-	<div class="sim-head">
-		<Pill tone="sim">SIMULATION</Pill>
-		<span class="type-small">
-			Data fixture lokal untuk pengujian internal — bukan reputasi nyata, dan tidak ada permintaan
-			jaringan yang memuat SHA-256.
-		</span>
-	</div>
-
 	<div class="filerow">
-		<div class="fileic" aria-hidden="true">{scenario.file.formatCode}</div>
+		<div class="fileic" aria-hidden="true">{actual ? 'SIM' : scenario.file.formatCode}</div>
 		<div class="filemeta">
-			<div class="fn">{scenario.file.name}</div>
-			<div class="fm">{scenarioFileSummary(scenario)}</div>
+			<h1 class="fn">{actual?.name ?? scenario.file.name}</h1>
+			<div class="fm">{actual ? formatBytes(actual.sizeBytes) : scenarioFileSummary(scenario)}</div>
 		</div>
 	</div>
+	<p class="sim-head type-small">
+		Browser mencocokkan SHA-256 dengan data uji lokal. Hash tetap di perangkat dan hasil ini hanya
+		untuk simulasi.
+	</p>
 
 	<RiskAssessmentSummary {assessment} simulation />
 
-	<Card flat>
-		<h3>Skenario demo</h3>
-		<div class="scenario-list" role="group" aria-label="Pilih skenario simulasi">
-			{#each options as option (option.id)}
-				<Button
-					variant="ghost"
-					class="scenario-btn"
-					aria-pressed={option.id === simScenarioId}
-					onclick={() => onChoose(option.id)}
-				>
-					{#if option.id === simScenarioId}
-						<Icon name="check" size={15} />
-					{/if}
-					<span>{option.label}</span>
-				</Button>
-			{/each}
-		</div>
-		<p class="type-small scenario-note">
-			Hash di luar fixture menghasilkan status Tidak dikenal berlabel SIMULATION, tanpa statistik
-			karangan. Dialog consent online tidak ditampilkan pada mode ini.
-		</p>
-	</Card>
+	{#if !actual}
+		<Card flat>
+			<h3>Skenario demo</h3>
+			<div class="scenario-list" role="group" aria-label="Pilih skenario simulasi">
+				{#each options as option (option.id)}
+					<Button
+						variant="ghost"
+						class="scenario-btn"
+						aria-pressed={option.id === simScenarioId}
+						onclick={() => onChoose(option.id)}
+					>
+						{#if option.id === simScenarioId}
+							<Icon name="check" size={15} />
+						{/if}
+						<span>{option.label}</span>
+					</Button>
+				{/each}
+			</div>
+			<p class="type-small scenario-note">
+				Untuk menguji file sendiri, pilih Periksa file lain. Setelah analisis lokal, pilih
+				Simulasikan reputasi.
+			</p>
+		</Card>
+	{/if}
 
 	<div class="btnrow">
 		<Button variant="ghost" onclick={onDetails}>Detail file</Button>
+		{#if assessment.reputation?.kind === 'available' && assessment.reputation.detections?.length}
+			<Button variant="ghost" onclick={onDetection}>Detail deteksi</Button>
+		{/if}
 		<Button variant="ghost" onclick={onClear}>Hapus hasil</Button>
 		<Button variant="primary" onclick={onNewFile}>Periksa file lain</Button>
 	</div>
@@ -80,10 +85,6 @@
 
 <style>
 	.sim-head {
-		display: flex;
-		gap: 8px 10px;
-		align-items: center;
-		flex-wrap: wrap;
 		margin-bottom: 14px;
 	}
 
@@ -112,6 +113,7 @@
 	}
 
 	.fn {
+		font-size: 1rem;
 		font-weight: 600;
 		color: var(--color-strong);
 		word-break: break-all;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DATA_UJI_IDS, SCENARIOS } from '$lib/fixtures/scenarios';
+	import { DATA_UJI_IDS, getScenario } from '$lib/fixtures/scenarios';
 	import type { ScenarioId } from '$lib/types';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Card from '$lib/components/ui/Card.svelte';
@@ -132,7 +132,7 @@
 		</p>
 	</Card>
 
-	{#if showFixtures}
+	{#if import.meta.env.DEV && showFixtures}
 		<Card flat class="samples">
 			<div class="samples-head">
 				<h2 class="samples-title">Data uji prototipe</h2>
@@ -145,7 +145,7 @@
 			<div class="sample-list">
 				{#each DATA_UJI_IDS as id (id)}
 					<Button variant="ghost" class="sample-btn" onclick={() => onSample(id)}>
-						<span class="sample-code mono">{SCENARIOS[id].file.formatCode}</span>
+						<span class="sample-code mono">{getScenario(id).file.formatCode}</span>
 						<span>{SAMPLE_LABELS[id]}</span>
 					</Button>
 				{/each}

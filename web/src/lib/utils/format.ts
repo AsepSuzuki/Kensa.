@@ -1,5 +1,10 @@
-import { COVERAGE_LABEL } from '$lib/fixtures/scenarios';
-import type { Scenario, SelectedFile } from '$lib/types';
+import type { Coverage, Scenario, SelectedFile } from '$lib/types';
+
+const COVERAGE_LABEL: Record<Coverage, string> = {
+	local_only: 'lokal',
+	local_and_reputation: 'lokal + reputasi',
+	partial: 'partial'
+};
 
 export const MAX_FILE_SIZE_BYTES = 100_000_000; // 100 MB sesuai PRD/MVP
 

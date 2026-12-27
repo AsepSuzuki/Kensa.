@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { preview } from './qa';
 import { expect, test, type Page } from '@playwright/test';
 import { archive } from '../fixtures/identification';
 
@@ -61,7 +62,7 @@ test('TC-014/023/041/042: ringkasan QA dihitung dari fakta sintetis, tanpa reque
 	context.on('request', (request) =>
 		requests.push(`${request.method()} ${request.url()} ${request.postData() ?? ''}`)
 	);
-	await page.goto('/pratinjau?layar=simulation&sim=sim-eicar');
+	await page.goto(`${preview}?layar=simulation&sim=sim-eicar`);
 	const assessment = page.getByRole('region', { name: 'Penilaian risiko' });
 	await expect(
 		assessment.getByRole('heading', { name: /Risiko tinggi.*SIMULATION/ })
