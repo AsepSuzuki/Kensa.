@@ -29,6 +29,52 @@ async function accessibility(page: Page) {
 	).toBeLessThanOrEqual(1);
 }
 
+test('SEC-13/17: CSP membatasi koneksi dan analisis lokal tetap berjalan offline', async ({
+	page,
+	context
+}) => {
+	await page.addInitScript(() => {
+		document.addEventListener('securitypolicyviolation', (event) => {
+			const { effectiveDirective, blockedURI } = event;
+			console.info('CSP', effectiveDirective, blockedURI);
+		});
+	});
+	const violations: string[] = [];
+	page.on('console', (message) => {
+		if (message.text().startsWith('CSP ')) violations.push(message.text());
+	});
+
+	const response = await page.goto('/');
+	const headers = response?.headers();
+	expect(headers?.['content-security-policy']).toContain("connect-src 'self'");
+	expect(headers?.['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(headers?.['content-security-policy']).not.toMatch(/'unsafe-(inline|eval)'|\*/);
+	await expect(page.getByRole('button', { name: 'Pilih file' })).toBeVisible();
+	await context.setOffline(true);
+	await analyze(page);
+	const announcement = page
+		.getByRole('status')
+		.filter({ hasText: 'Analisis lokal selesai. Laporan tersedia.' });
+	await expect(announcement).toHaveCount(1);
+	await page.getByRole('button', { name: 'Detail file' }).click();
+	await expect(page.getByRole('heading', { name: 'Detail file' })).toBeVisible();
+	await expect(announcement).toHaveCount(1);
+	expect(violations).toEqual([]);
+	await context.setOffline(false);
+
+	const otherOrigin = 'http://127.0.0.1:4199';
+	const attempted: string[] = [];
+	await page.route(`${otherOrigin}/**`, (route) => {
+		attempted.push(route.request().url());
+		return route.abort();
+	});
+	await page.evaluate(async (url) => {
+		await fetch(url).catch(() => undefined);
+	}, otherOrigin);
+	await expect.poll(() => violations).toEqual([`CSP connect-src ${otherOrigin}/`]);
+	expect(attempted).toEqual([]);
+});
+
 test('API produksi: GET, POST, status nonaktif, cache, batas permintaan dan larangan unggah', async ({
 	request
 }) => {
@@ -82,14 +128,15 @@ test('SEC-16: pratinjau, parameter dan data QA tidak tersedia pada build produks
 	]) {
 		expect((await page.goto(path))?.status()).toBe(404);
 	}
-	await page.goto('/?layar=simulation&sim=sim-eicar');
+	const production = await page.goto('/?layar=simulation&sim=sim-eicar');
+	expect(await production?.text()).not.toContain('TEST_ONLY_NOT_A_REAL_KEY');
 	await analyze(page);
 	await expect(page.getByText('SIMULATION', { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /Simulasikan|Periksa reputasi/ })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Belum diketahui' })).toBeVisible();
 	const root = 'build/client';
 	const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) =>
-		f.endsWith('.js')
+		/\.(js|html|map)$/.test(f)
 	);
 	expect(files.length).toBeGreaterThan(0);
 	for (const file of files) {

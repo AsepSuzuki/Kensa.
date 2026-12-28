@@ -216,6 +216,13 @@
 		background: rgba(255, 255, 255, 0.55);
 	}
 
+	@media (max-width: 640px) {
+		.error-close {
+			width: 44px;
+			min-height: 44px;
+		}
+	}
+
 	.dropzone {
 		border: 2px dashed var(--color-control);
 		border-radius: var(--radius-card);
@@ -353,6 +360,7 @@
 
 		:global(.sample-btn) {
 			width: 100%;
+			min-height: 44px !important;
 			justify-content: flex-start !important;
 			text-align: left;
 		}

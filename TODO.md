@@ -530,17 +530,17 @@ SCR-15) menampilkan data dari engine nyata dengan bukti dan rekomendasi.
 ### 10.1 Security
 
 - [ ] Memvalidasi seluruh SEC-01 s.d. SEC-18
-- [ ] Menerapkan Content Security Policy (SEC-13)
-- [ ] Memastikan API key hanya di server, tidak ada di client bundle (SEC-03)
-- [ ] Memastikan log tidak mencatat nama file, isi file, atau hash (SEC-06)
-- [ ] Analytics nonaktif secara default
+- [x] Menerapkan Content Security Policy (SEC-13)
+- [x] Memastikan API key hanya di server, tidak ada di client bundle (SEC-03)
+- [x] Memastikan log tidak mencatat nama file, isi file, atau hash (SEC-06)
+- [x] Analytics nonaktif secara default
 - [ ] Membatasi koneksi eksternal ke domain yang diperlukan (SEC-17)
-- [ ] Memvalidasi seluruh respons API sebelum ditampilkan (SEC-12)
-- [ ] Menguji file rusak/header tidak valid dan batas memori 100 MB (SEC-11)
-- [ ] Memastikan metadata file dirender sebagai teks (SEC-14)
-- [ ] Menjalankan `npm audit`, audit lisensi, dan menyusun SBOM (SEC-15)
-- [ ] Menguji sampel standar aman EICAR (bukan malware aktif)
-- [ ] Memastikan tidak ada isu keamanan kritis terbuka
+- [x] Memvalidasi seluruh respons API sebelum ditampilkan (SEC-12)
+- [x] Menguji file rusak/header tidak valid dan batas memori 100 MB (SEC-11)
+- [x] Memastikan metadata file dirender sebagai teks (SEC-14)
+- [x] Menjalankan `npm audit`, audit lisensi, dan menyusun SBOM (SEC-15)
+- [x] Menguji sampel standar aman EICAR (bukan malware aktif)
+- [x] Memastikan tidak ada isu keamanan kritis terbuka
 
 ### 10.2 Performance
 
@@ -554,17 +554,17 @@ SCR-15) menampilkan data dari engine nyata dengan bukti dan rekomendasi.
 | NFR-06 | Ukuran file maksimum | 100 MB |
 
 - [ ] Mengukur pada perangkat acuan desktop (laptop pengembangan PO) dan mobile (Android kelas menengah bawah penguji) — DEC-15
-- [ ] Mencatat browser, perangkat, kondisi cache, dan jaringan pada setiap pengukuran
-- [ ] Mengukur penggunaan memori selama analisis 100 MB
-- [ ] Memastikan analisis lokal tetap berjalan setelah koneksi terputus bila aset sudah termuat (TC-009, DEC-09)
+- [x] Mencatat browser, perangkat, kondisi cache, dan jaringan pada setiap pengukuran
+- [x] Mengukur penggunaan memori selama analisis 100 MB
+- [x] Memastikan analisis lokal tetap berjalan setelah koneksi terputus bila aset sudah termuat (TC-009, DEC-09)
 
 ### 10.3 Compatibility
 
-- [ ] Google Chrome
-- [ ] Mozilla Firefox
-- [ ] Microsoft Edge
+- [x] Google Chrome
+- [x] Mozilla Firefox
+- [x] Microsoft Edge
 - [ ] Chrome Android
-- [ ] Browser berbasis Chromium lainnya
+- [x] Browser berbasis Chromium lainnya
 
 Safari berada pada P1 setelah pengujian kompatibilitas Worker/Web Crypto.
 
@@ -576,12 +576,17 @@ Target: WCAG 2.2 AA, kriteria penerimaan per layar P0.
 - [x] Pengujian awal `prefers-reduced-motion` (spinner berhenti)
 - [x] Pengujian awal layout 320px (tanpa overflow horizontal)
 - [ ] Memvalidasi seluruh layar P0 terhadap WCAG 2.2 AA
-- [ ] Memvalidasi navigasi keyboard dan urutan fokus (TC-024)
+- [x] Memvalidasi navigasi keyboard dan urutan fokus (TC-024)
 - [ ] Memvalidasi screen reader: label kontrol, pengumuman progres dan hasil
 - [ ] Memvalidasi kontras teks, status, dan batas kontrol interaktif
-- [ ] Memvalidasi ukuran target sentuh (≥ 44px pada mobile)
-- [ ] Memvalidasi layout pada 320 / 390 / 640 / 641 / 768 / 1024 / 1440 / 1920px
-- [ ] Memastikan status tidak pernah dibedakan oleh warna saja
+- [x] Memvalidasi ukuran target sentuh (≥ 44px pada mobile)
+- [x] Memvalidasi layout pada 320 / 390 / 640 / 641 / 768 / 1024 / 1440 / 1920px
+- [x] Memastikan status tidak pernah dibedakan oleh warna saja
+
+**Bukti Phase 10:** [audit keamanan dan SBOM](docs/phase-10-security-audit.md),
+[hasil pengujian](docs/phase-10-test-results.md). Pengujian Android acuan
+dan pembaca layar manual belum selesai. Verifikasi Live mengikuti
+[#17](https://github.com/AsepSuzuki/Kensa./issues/17).
 
 ---
 
