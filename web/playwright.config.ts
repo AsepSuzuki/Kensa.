@@ -24,7 +24,10 @@ export default defineConfig({
 		{
 			name: 'chromium',
 			use: { ...devices['Desktop Chrome'] }
-		}
+		},
+		...(process.env.PLAYWRIGHT_FIREFOX
+			? [{ name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: {} } }]
+			: [])
 	],
 	webServer: [
 		...(process.env.PLAYWRIGHT_BASE_URL

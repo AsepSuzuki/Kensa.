@@ -574,13 +574,19 @@ test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async (
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForLoadState('networkidle');
 
-	const requests: Array<{ method: string; url: string; postData: string | null }> = [];
+	const requests: Array<{
+		method: string;
+		url: string;
+		postData: string | null;
+		headers: Record<string, string>;
+	}> = [];
 	const consoleMessages: string[] = [];
 	page.on('request', (request) => {
 		requests.push({
 			method: request.method(),
 			url: request.url(),
-			postData: request.postData()
+			postData: request.postData(),
+			headers: request.headers()
 		});
 	});
 	page.on('console', (message) => consoleMessages.push(message.text()));
@@ -600,8 +606,12 @@ test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async (
 		expect(request.postData).toBeNull();
 		expect(request.url).not.toContain(marker);
 		expect(request.url).not.toContain(expectedHash);
+		expect(new URL(request.url).origin).toBe(new URL(page.url()).origin);
+		expect(JSON.stringify(request.headers)).not.toContain(marker);
+		expect(JSON.stringify(request.headers)).not.toContain(expectedHash);
 	}
-	expect(consoleMessages.filter((message) => message.includes(marker))).toEqual([]);
+	expect(consoleMessages.join('\n')).not.toContain(marker);
+	expect(consoleMessages.join('\n')).not.toContain(expectedHash);
 	expect(page.url()).not.toContain(marker);
 	const storage = await page.evaluate(async () => {
 		const idb = indexedDB as IDBFactory & {
@@ -611,10 +621,11 @@ test('privasi: analisis lokal tidak mengirim file, metadata, atau hash', async (
 		return {
 			local: Object.keys(localStorage),
 			session: Object.keys(sessionStorage),
-			indexedDB: databases.map((database) => database.name ?? '')
+			indexedDB: databases.map((database) => database.name ?? ''),
+			cacheStorage: await caches.keys()
 		};
 	});
-	expect(storage).toEqual({ local: [], session: [], indexedDB: [] });
+	expect(storage).toEqual({ local: [], session: [], indexedDB: [], cacheStorage: [] });
 });
 
 test('offline setelah aset termuat: analisis lokal tetap selesai', async ({ page, context }) => {

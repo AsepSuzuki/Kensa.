@@ -190,7 +190,11 @@
 					aria-valuenow={measured ? clamped : undefined}
 					aria-valuetext={measured ? `${clamped} persen — ${currentLabel}` : currentLabel}
 				>
-					<i style={`width: ${clamped}%`}></i>
+					<i
+						{@attach (fill) => {
+							fill.style.width = `${clamped}%`;
+						}}
+					></i>
 				</div>
 
 				<ol class="steps">

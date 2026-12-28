@@ -22,6 +22,10 @@ body {
 	text-rendering: optimizeLegibility;
 }
 
+.app-root {
+	display: contents;
+}
+
 button,
 input,
 select,

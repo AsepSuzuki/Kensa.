@@ -94,6 +94,13 @@
 	const canSimulate = $derived(
 		app.preview && app.analysisState.status === 'local_ready' && !app.isSimulation
 	);
+	const resultAnnouncement = $derived.by(() => {
+		if (!app.localHash || app.isCheckingReputation || app.localPartial) return '';
+		if (app.isSimulation) return 'Laporan SIMULATION tersedia.';
+		return app.reportAssessment?.coverage === 'local_and_reputation'
+			? 'Pemeriksaan reputasi selesai. Laporan diperbarui.'
+			: 'Analisis lokal selesai. Laporan tersedia.';
+	});
 </script>
 
 <AppShell
@@ -246,6 +253,7 @@
 	{:else if app.screen === 'privacy'}
 		<PrivacyScreen />
 	{/if}
+	<div class="sr-only" role="status" aria-atomic="true">{resultAnnouncement}</div>
 </AppShell>
 
 {#if consentDialog}
